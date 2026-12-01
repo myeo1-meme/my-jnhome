@@ -117,6 +117,10 @@ export interface Backend {
   listFiles(): Promise<{ ref: string; size: number }[]>;
   deleteFile(ref: string): Promise<void>;
 
+  /** Cloudflare R2에 있던 기존 사진들을 Firebase Storage로 옮기고, 글·설정 안에 저장된
+   *  옛 R2 주소를 전부 새 주소로 고쳐 쓴다. (R2 → Firebase 전환 1회용 도구, 환경설정에서 호출) */
+  migrateR2ToFirebase(onProgress?: (done: number, total: number) => void): Promise<{ moved: number; failed: number; updatedDocs: number }>;
+
   /** 회원 프로필(닉네임·아바타) 삭제 — 홈의 회원 목록에서 사라진다.
    *  **로그인 계정 자체는 지울 수 없다.** Firebase Authentication / Supabase Auth의 계정 삭제는
    *  관리자 키가 있어야 하는데, 공개 홈에 그 키를 두면 누구나 계정을 지울 수 있게 된다.
