@@ -1080,10 +1080,25 @@ function MemberPane() {
   const toast = useToast();
   const del = useConfirmDelete();
   const router = useRouter();   // 회원 이름 클릭 → 회원 정보 페이지 (v1.9)
+  const { user } = useAuth();
   const [code, setCode] = useState('');
   const [codeLoaded, setCodeLoaded] = useState(false);
   const [regVer, setRegVer] = useState(0);   // 가입 계정 삭제 후 목록 갱신용
   const [removedIds, setRemovedIds] = useState<string[]>([]);   // 서버 모드에서 방금 지운 회원
+  // 공동 리더 지정은 최초 관리자(소유자)만 할 수 있다 — 서버 모드에서만 의미가 있다
+  const [iAmOwner, setIAmOwner] = useState(false);
+  useEffect(() => { void backend()?.amIOwner().then(setIAmOwner); }, []);
+  const [coLeaderBusy, setCoLeaderBusy] = useState<string | null>(null);
+  const toggleCoLeader = async (m: { id: string; nickname: string }, on: boolean) => {
+    const be = backend();
+    if (!be) return;
+    setCoLeaderBusy(m.id);
+    const r = await be.setCoLeader(m.id, on);
+    setCoLeaderBusy(null);
+    if (!r.ok) { toast(r.error ?? '처리하지 못했습니다'); return; }
+    toast(on ? `${m.nickname} 님을 공동 리더로 지정했습니다` : `${m.nickname} 님의 공동 리더를 해제했습니다`);
+    setRoleOverride(prev => ({ ...prev, [m.id]: on }));
+  };
   // 가입코드 — 서버 모드에서는 **이 자관(홈)의 코드**(homes/{id}.inviteCode), 로컬 모드는 예전 설정 키 (v2.1)
   useEffect(() => {
     const be = backend();
@@ -1128,7 +1143,11 @@ function MemberPane() {
     });
   };
   const allTags = [...new Set(Object.values(mTags).flat())];
-  const isAdminOf = (m: { id: string; role?: string }) => m.role === 'admin' || m.id === 'admin';
+  // 공동 리더 지정/해제 직후에는 useMembers()가 다시 읽어 오기 전이라 배지가 안 바뀐다 —
+  // 토글한 결과를 여기 덮어써서 화면에 바로 반영한다
+  const [roleOverride, setRoleOverride] = useState<Record<string, boolean>>({});
+  const isAdminOf = (m: { id: string; role?: string }) =>
+    roleOverride[m.id] ?? (m.role === 'admin' || m.id === 'admin');
   const filteredMembers = members.filter(m => {
     if (removedIds.includes(m.id)) return false;   // 방금 지운 회원 (목록은 한 번만 받아 온다)
     const k = mq.trim().toLowerCase();
@@ -1226,6 +1245,24 @@ function MemberPane() {
                 onClick={() => { setTagFor(m.id); setTagInput(''); }}>＋</span>
             )}
             <span className="pill" style={{ marginLeft: 'auto' }}>{isAdminOf(m) ? '관리자' : '회원'}</span>
+            {/* 공동 리더 지정/해제 — 최초 관리자(소유자)만 보인다. 켜면 그 회원은 관리자와 완전히
+                같은 권한(환경설정·전체 글 수정삭제·회원 관리 등)을 갖게 된다 */}
+            {serverOn2 && iAmOwner && !isBase && m.id !== user?.id && (
+              <button className="btn btn-ghost" style={{ padding: '4px 11px', fontSize: 10.5, borderRadius: 20, lineHeight: 'normal', letterSpacing: '.04em' }}
+                disabled={coLeaderBusy === m.id}
+                data-tip={isAdminOf(m) ? '관리자 권한을 거둡니다' : '이 회원에게 관리자와 동일한 권한을 줍니다'}
+                onClick={() => {
+                  if (isAdminOf(m)) {
+                    del.ask(`「${m.nickname}」 님의 공동 리더를 해제하시겠습니까?`,
+                      () => toggleCoLeader(m, false),
+                      '해제하면 다시 일반 회원 권한으로 돌아갑니다.');
+                  } else {
+                    del.ask(`「${m.nickname}」 님을 공동 리더로 지정하시겠습니까?`,
+                      () => toggleCoLeader(m, true),
+                      '환경설정 변경, 모든 글 수정·삭제, 회원 관리 등 관리자 전용 기능을 전부 쓸 수 있게 됩니다.');
+                  }
+                }}>{isAdminOf(m) ? '공동 리더 해제' : '공동 리더 지정'}</button>
+            )}
             {!isBase && !isAdminOf(m) && (
               // 회원 뱃지(.pill)와 같은 규격 — padding·글씨·radius 동일 (v1.9)
               <button className="btn btn-ghost" style={{ padding: '4px 11px', fontSize: 10.5, borderRadius: 20, lineHeight: 'normal', letterSpacing: '.04em' }}

@@ -76,6 +76,12 @@ export interface Backend {
    *  어디에도 참조가 안 잡혀 「아무도 안 쓰는 파일」로 지워졌다. */
   listMembers(): Promise<{ id: string; nickname: string; role: 'admin' | 'member'; email?: string; avatarUrl?: string; homeId?: string }[]>;
 
+  /** 지금 로그인한 계정이 최초 관리자(소유자)인지 — 공동 리더를 지정/해제할 수 있는 건 이 사람뿐이다 */
+  amIOwner(): Promise<boolean>;
+  /** 회원을 공동 리더로 지정/해제한다 — 켜진 회원은 총관리자와 완전히 같은 권한(관리자 전용 기능 전부)을 갖는다.
+   *  소유자(최초 관리자)만 호출할 수 있고, 소유자 자신은 해제할 수 없다. */
+  setCoLeader(uid: string, on: boolean): Promise<{ ok: boolean; error?: string }>;
+
   /* ---- 홈(자관) (v2.1) ---- */
   /** 이후의 콘텐츠·설정 읽기/쓰기가 향할 홈 — 부팅 때 한 번 정한다. null = 홈 없음(리스트 화면) */
   setHome(homeId: string | null): void;

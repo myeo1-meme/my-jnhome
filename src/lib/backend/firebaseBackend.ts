@@ -13,6 +13,45 @@ import { visFloorOf } from '../visFloor';
 
 type FirebaseCfg = Extract<BackendConfig, { kind: 'firebase' }>;
 
+/** Vercel 빌드 때 NEXT_PUBLIC_USE_R2=true 를 넣으면 이미지 저장소만 Cloudflare R2로 바뀐다.
+ *  (Firestore·Authentication은 그대로 Firebase — Firebase가 요금제 전환을 강제하는 건 Storage뿐이다) */
+const useR2 = (process.env.NEXT_PUBLIC_USE_R2 ?? '').trim() === 'true';
+
+type AuthLike = { currentUser: { getIdToken: (forceRefresh?: boolean) => Promise<string> } | null };
+
+async function authedFetch(auth: AuthLike, input: string, init: RequestInit = {}) {
+  const token = await auth.currentUser?.getIdToken();
+  if (!token) throw new Error('로그인이 필요합니다.');
+  const headers = new Headers(init.headers);
+  headers.set('authorization', `Bearer ${token}`);
+  return fetch(input, { ...init, headers });
+}
+
+async function uploadFileViaR2(auth: AuthLike, blob: Blob, ext: string): Promise<string> {
+  const form = new FormData();
+  form.set('file', blob, `file.${ext}`);
+  form.set('ext', ext);
+  const r = await authedFetch(auth, '/api/r2', { method: 'POST', body: form });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j as { error?: string }).error ?? '업로드하지 못했습니다.');
+  return (j as { url: string }).url;
+}
+
+async function listFilesViaR2(auth: AuthLike): Promise<{ ref: string; size: number }[]> {
+  const r = await authedFetch(auth, '/api/r2');
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j as { error?: string }).error ?? '목록을 받지 못했습니다.');
+  return (j as { files: { ref: string; size: number }[] }).files;
+}
+
+async function deleteFileViaR2(auth: AuthLike, ref: string): Promise<void> {
+  const r = await authedFetch(auth, `/api/r2?url=${encodeURIComponent(ref)}`, { method: 'DELETE' });
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    throw new Error((j as { error?: string }).error ?? '지우지 못했습니다.');
+  }
+}
+
 export async function createFirebaseBackend(cfg: FirebaseCfg): Promise<Backend> {
   const [{ initializeApp, getApps, getApp }, authMod, fsMod, stMod] = await Promise.all([
     import('firebase/app'),
@@ -330,6 +369,33 @@ export async function createFirebaseBackend(cfg: FirebaseCfg): Promise<Backend> 
       });
     },
 
+    async amIOwner() {
+      const u = auth.currentUser;
+      if (!u) return false;
+      const own = await ownerNow();
+      return !!own?.uid && own.uid === u.uid;
+    },
+
+    /** 공동 리더 지정/해제 — meta/owner.admins 배열을 고친다. 규칙은 이미 "isAdmin()이면 meta/owner를
+     *  고칠 수 있다"고 허용하지만, 소유자가 아닌 공동 리더끼리 서로를 해제하는 혼란을 막기 위해
+     *  여기서 한 번 더 "호출한 사람이 진짜 소유자인지"를 확인한다. */
+    async setCoLeader(uid, on) {
+      const me = auth.currentUser;
+      if (!me) return { ok: false, error: '로그인이 필요합니다.' };
+      const own = await ownerNow();
+      if (!own?.uid) return { ok: false, error: '총관리자가 아직 없습니다.' };
+      if (own.uid !== me.uid) return { ok: false, error: '공동 리더 지정·해제는 최초 관리자만 할 수 있습니다.' };
+      if (uid === own.uid) return { ok: false, error: '최초 관리자는 해제할 수 없습니다.' };
+      try {
+        const current = new Set(own.admins ?? []);
+        if (on) current.add(uid); else current.delete(uid);
+        const r = await withLimit(setDoc(doc(db, 'meta', 'owner'), { admins: [...current] }, { merge: true }));
+        if (r === TIMEOUT) return { ok: false, error: NO_REACH };
+        ownerCache = undefined;   // 방금 바뀐 admins로 다시 판정하게
+        return { ok: true };
+      } catch (e) { return { ok: false, error: humanError(e) }; }
+    },
+
     /* ---- 홈(자관) (v2.1) ---- */
     setHome(id) { homeId = id; },
 
@@ -522,6 +588,7 @@ export async function createFirebaseBackend(cfg: FirebaseCfg): Promise<Backend> 
     },
 
     async uploadFile(blob, ext) {
+      if (useR2) return uploadFileViaR2(auth, blob, ext);
       const path = `ohome/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}.${ext}`;
       const r = stMod.ref(storage, path);
       // 경로가 업로드마다 고유하므로 내용이 바뀌지 않는다 — 길게 캐시해 재방문·엣지 캐시 이득을 본다
@@ -534,6 +601,7 @@ export async function createFirebaseBackend(cfg: FirebaseCfg): Promise<Backend> 
     },
 
     async listFiles() {
+      if (useR2) return listFilesViaR2(auth);
       // 저장하는 주소가 다운로드 URL이므로 목록도 같은 형태로 돌려줘야 대조가 된다
       const res = await stMod.listAll(stMod.ref(storage, 'ohome'));
       return Promise.all(res.items.map(async it => {
@@ -543,6 +611,7 @@ export async function createFirebaseBackend(cfg: FirebaseCfg): Promise<Backend> 
     },
 
     async deleteFile(ref) {
+      if (useR2) return deleteFileViaR2(auth, ref);
       // Firebase SDK는 다운로드 URL로도 참조를 만들 수 있다
       await stMod.deleteObject(stMod.ref(storage, ref));
     },
