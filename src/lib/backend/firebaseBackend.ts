@@ -638,6 +638,75 @@ export async function createFirebaseBackend(cfg: FirebaseCfg): Promise<Backend> 
       await stMod.deleteObject(stMod.ref(storage, ref));
     },
 
+    async migrateR2ToFirebase(onProgress) {
+      // 1) R2에 있던 파일 목록 (관리자 전용 /api/r2 GET — 이미 있는 라우트를 그대로 쓴다)
+      const files = await listFilesViaR2(auth);
+      const urlMap = new Map<string, string>();
+      let moved = 0, failed = 0;
+      for (const f of files) {
+        try {
+          const resp = await fetch(f.ref);
+          if (!resp.ok) throw new Error('download-failed');
+          const blob = await resp.blob();
+          const ext = (f.ref.split('.').pop() || 'bin').split('?')[0].replace(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'bin';
+          const path = `ohome/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}.${ext}`;
+          const r = stMod.ref(storage, path);
+          await stMod.uploadBytes(r, blob, {
+            contentType: blob.type || 'application/octet-stream',
+            cacheControl: 'public, max-age=31536000, immutable',
+          });
+          urlMap.set(f.ref, await stMod.getDownloadURL(r));
+          moved++;
+        } catch {
+          failed++;
+        }
+        onProgress?.(moved + failed, files.length);
+      }
+
+      // 2) 글·설정 안에 박혀 있는 옛 R2 주소를 전부 새 주소로 교체 (중첩된 어떤 자리든)
+      const replaceDeep = (val: unknown): { val: unknown; changed: boolean } => {
+        if (typeof val === 'string') {
+          let out = val, changed = false;
+          for (const [oldU, newU] of urlMap) if (out.includes(oldU)) { out = out.split(oldU).join(newU); changed = true; }
+          return { val: out, changed };
+        }
+        if (Array.isArray(val)) {
+          let changed = false;
+          const arr = val.map(v => { const r = replaceDeep(v); if (r.changed) changed = true; return r.val; });
+          return { val: arr, changed };
+        }
+        if (val && typeof val === 'object') {
+          let changed = false;
+          const obj: Record<string, unknown> = {};
+          for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+            const r = replaceDeep(v); if (r.changed) changed = true; obj[k] = r.val;
+          }
+          return { val: obj, changed };
+        }
+        return { val, changed: false };
+      };
+
+      let updatedDocs = 0;
+      const fixCollection = async (c: ReturnType<typeof collection>) => {
+        const snap = await getDocs(c);
+        for (const d of snap.docs) {
+          const { val, changed } = replaceDeep(d.data());
+          if (changed) { await setDoc(d.ref, val as object); updatedDocs++; }
+        }
+      };
+
+      await fixCollection(collection(db, 'profiles'));   // 회원 프로필 사진 (homeId와 무관하게 최상위)
+      const homeIds = (await getDocs(collection(db, 'homes'))).docs.map(h => h.id);
+      const scopeNames = [...CONTENT_COLLECTIONS, 'settings'];
+      if (homeIds.length) {
+        for (const id of homeIds) for (const name of scopeNames) await fixCollection(collection(db, 'homes', id, name));
+      } else {
+        for (const name of scopeNames) await fixCollection(collection(db, name));
+      }
+
+      return { moved, failed, updatedDocs };
+    },
+
     async deleteMember(id) {
       // profiles 문서만 지운다 — Authentication 계정은 관리자 키가 있어야 지울 수 있다
       await deleteDoc(doc(db, 'profiles', id));
