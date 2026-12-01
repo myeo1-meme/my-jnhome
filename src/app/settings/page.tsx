@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 // 환경설정 (기획서 5장) — 0차: 「디자인」 탭(테마) 실동작.
 // 나머지 카테고리는 해당 기능 마일스톤에서 함께 구현.
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -1801,6 +1801,27 @@ function DataPane() {
     setUsageBusy(false);
   };
 
+  // R2 → Firebase Storage로 옮기기 (1회용) — Cloudflare R2에 있던 사진을 Firebase Storage로
+  // 복사하고, 글·설정 안의 옛 R2 주소를 새 주소로 전부 고쳐 쓴다. 끝난 뒤 Vercel의
+  // NEXT_PUBLIC_USE_R2 환경변수를 지우고 다시 배포하면 새 업로드도 Firebase로 간다.
+  const [migR2State, setMigR2State] = useState<'idle' | 'running' | 'done' | 'error'>('idle');
+  const [migR2Msg, setMigR2Msg] = useState('');
+  const [migR2Ask, setMigR2Ask] = useState(false);
+  const runMigR2 = async () => {
+    const be = backend();
+    if (!be) { toast('서버에 연결돼 있지 않습니다'); return; }
+    setMigR2State('running'); setMigR2Msg('시작합니다…');
+    try {
+      const r = await be.migrateR2ToFirebase((done, total) => setMigR2Msg(`사진 옮기는 중 (${done}/${total})`));
+      setMigR2Msg(`완료 — 사진 ${r.moved}개 이동(실패 ${r.failed}개), 글·설정 ${r.updatedDocs}건의 주소를 고쳤습니다. `
+        + '이제 Vercel에서 NEXT_PUBLIC_USE_R2 환경변수를 지우고 다시 배포해 주세요.');
+      setMigR2State('done');
+    } catch (e) {
+      setMigR2Msg(e instanceof Error && e.message ? e.message : '마이그레이션에 실패했습니다');
+      setMigR2State('error');
+    }
+  };
+
   // 사용하지 않는 이미지 정리 (v2.0) — 글을 지워도 저장소에는 파일이 남는다.
   // 같은 이미지를 다른 글이 쓰고 있을 수 있어 자동 삭제는 위험하므로, 훑어서 보여 주고 관리자가 지운다.
   const [orphans, setOrphans] = useState<{ ref: string; size: number }[] | null>(null);
@@ -1995,6 +2016,27 @@ function DataPane() {
             disabled={usageBusy} onClick={scanUsage}>{usageBusy ? '확인하는 중…' : '용량 확인'}</button>
         </div>
       )}
+
+      {/* R2 → Firebase Storage 1회 이전 — R2를 쓰는 설치에서만 보인다 */}
+      {serverOn && useR2Quota && (
+        <div className="set-row" style={{ flexWrap: 'wrap' }}>
+          <div className="l">
+            <b>R2 → Firebase Storage로 사진 옮기기</b>
+            <small>{migR2Msg || '지금 R2에 있는 사진을 Firebase Storage로 복사하고, 글·설정 안의 주소도 고쳐 씁니다. 먼저 환경설정 &gt; 데이터 백업으로 백업해 두는 걸 권장합니다.'}</small>
+          </div>
+          <button className="btn btn-ghost" style={{ padding: '9px 18px', opacity: migR2State === 'running' ? 0.5 : 1 }}
+            disabled={migR2State === 'running'} onClick={() => setMigR2Ask(true)}>
+            {migR2State === 'running' ? '옮기는 중…' : '옮기기 시작'}
+          </button>
+        </div>
+      )}
+      <ConfirmModal open={migR2Ask} title="R2 → Firebase로 사진을 옮길까요?"
+        body="끝날 때까지 창을 닫지 마세요. 먼저 데이터 백업을 받아 두는 걸 권장합니다."
+        onClose={() => setMigR2Ask(false)}
+        buttons={[
+          { label: '옮기기', kind: 'accent', onClick: () => { setMigR2Ask(false); runMigR2(); } },
+          { label: 'CANCEL', kind: 'ghost', onClick: () => setMigR2Ask(false) },
+        ]} />
 
       {/* 로컬로 먼저 꾸민 뒤 서버를 붙인 경우에만 — 서버에 없는 설정이 남아 있을 때만 나타난다 (v2.0) */}
       {serverOn && unsynced.length > 0 && (
