@@ -1253,13 +1253,14 @@ function MemberPane() {
                 data-tip={isAdminOf(m) ? '관리자 권한을 거둡니다' : '이 회원에게 관리자와 동일한 권한을 줍니다'}
                 onClick={() => {
                   if (isAdminOf(m)) {
+                    // 확인 버튼 문구 — 지정해 주지 않으면 삭제용 기본값("DELETE")이 그대로 뜬다 (사용자 제보)
                     del.ask(`「${m.nickname}」 님의 공동 리더를 해제하시겠습니까?`,
                       () => toggleCoLeader(m, false),
-                      '해제하면 다시 일반 회원 권한으로 돌아갑니다.');
+                      '해제하면 다시 일반 회원 권한으로 돌아갑니다.', '해제');
                   } else {
                     del.ask(`「${m.nickname}」 님을 공동 리더로 지정하시겠습니까?`,
                       () => toggleCoLeader(m, true),
-                      '환경설정 변경, 모든 글 수정·삭제, 회원 관리 등 관리자 전용 기능을 전부 쓸 수 있게 됩니다.');
+                      '환경설정 변경, 모든 글 수정·삭제, 회원 관리 등 관리자 전용 기능을 전부 쓸 수 있게 됩니다.', '지정');
                   }
                 }}>{isAdminOf(m) ? '공동 리더 해제' : '공동 리더 지정'}</button>
             )}
@@ -1780,6 +1781,26 @@ function DataPane() {
   const [unsynced, setUnsynced] = useState<string[]>([]);
   useEffect(() => { setUnsynced(unsyncedSettingKeys()); }, []);
 
+  // 이미지 저장 용량 확인 (v2.1 사용자 요청) — R2 무료 한도(9GB, api/r2 route.ts와 같은 값)에
+  // 얼마나 차 있는지 관리자 화면에서 바로 본다. listFiles()는 Firebase Storage에서도 쓸 수 있어
+  // R2가 아니어도 전체 용량은 보여 주되, 한도 막대는 R2를 쓸 때만 의미가 있다.
+  const useR2Quota = (process.env.NEXT_PUBLIC_USE_R2 ?? '').trim() === 'true';
+  const R2_QUOTA_BYTES = 9 * 1024 * 1024 * 1024;   // src/app/api/r2/route.ts의 QUOTA_BYTES와 반드시 같이 맞춘다
+  const [usageBytes, setUsageBytes] = useState<number | null>(null);
+  const [usageBusy, setUsageBusy] = useState(false);
+  const scanUsage = async () => {
+    const be = backend();
+    if (!be) { toast('서버에 연결돼 있지 않습니다'); return; }
+    setUsageBusy(true);
+    try {
+      const rows = await be.listFiles();
+      setUsageBytes(rows.reduce((s, f) => s + (f.size || 0), 0));
+    } catch (e) {
+      toast(e instanceof Error && e.message ? e.message : '용량을 읽지 못했습니다');
+    }
+    setUsageBusy(false);
+  };
+
   // 사용하지 않는 이미지 정리 (v2.0) — 글을 지워도 저장소에는 파일이 남는다.
   // 같은 이미지를 다른 글이 쓰고 있을 수 있어 자동 삭제는 위험하므로, 훑어서 보여 주고 관리자가 지운다.
   const [orphans, setOrphans] = useState<{ ref: string; size: number }[] | null>(null);
@@ -1945,6 +1966,35 @@ function DataPane() {
     <div className="set-sec">
       <h3>데이터 백업</h3>
       <div className="d">글·캐릭터·자관·역극 등 모든 데이터(JSON)와 이미지 전부를 zip 하나로 — 다른 브라우저/PC 이전용</div>
+
+      {/* 이미지 저장 용량 (v2.1 사용자 요청) — 지금 몇 GB를 쓰고 있는지, R2 무료 한도에 얼마나
+          가까운지를 관리자 화면에서 바로 확인 */}
+      {serverOn && (
+        <div className="set-row" style={{ flexWrap: 'wrap' }}>
+          <div className="l">
+            <b>이미지 저장 용량</b>
+            <small>
+              {usageBytes === null
+                ? '아직 확인하지 않았습니다'
+                : useR2Quota
+                  ? `${(usageBytes / 1073741824).toFixed(2)}GB / 9GB 사용 중 (R2 무료 한도)`
+                  : `${(usageBytes / 1073741824).toFixed(2)}GB 사용 중`}
+            </small>
+            {usageBytes !== null && useR2Quota && (
+              <div style={{ marginTop: 8, height: 7, borderRadius: 4, background: 'var(--line)', overflow: 'hidden', maxWidth: 260 }}>
+                <div style={{
+                  height: '100%', borderRadius: 4,
+                  width: `${Math.min(100, (usageBytes / R2_QUOTA_BYTES) * 100)}%`,
+                  background: usageBytes / R2_QUOTA_BYTES > 0.9 ? '#d64550' : 'var(--accent)',
+                  transition: 'width .3s',
+                }} />
+              </div>
+            )}
+          </div>
+          <button className="btn btn-ghost" style={{ padding: '9px 18px', opacity: usageBusy ? 0.5 : 1 }}
+            disabled={usageBusy} onClick={scanUsage}>{usageBusy ? '확인하는 중…' : '용량 확인'}</button>
+        </div>
+      )}
 
       {/* 로컬로 먼저 꾸민 뒤 서버를 붙인 경우에만 — 서버에 없는 설정이 남아 있을 때만 나타난다 (v2.0) */}
       {serverOn && unsynced.length > 0 && (

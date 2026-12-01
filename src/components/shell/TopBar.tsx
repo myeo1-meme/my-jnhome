@@ -187,8 +187,10 @@ export function TopBar() {
         {visMenu.map(item =>
           item.children ? (
             <div className="grp" key={item.label}>
-              {/* 상위 클릭 → 첫 하위 페이지 (v1.8) · 안 읽은 알림이 있는 메뉴에 점 (4.13) */}
-              <button onClick={() => nav(item.children![0].href)}>
+              {/* 상위(「자놀」 등)는 더 이상 클릭으로 첫 하위 페이지로 보내지 않는다 (v2.1 사용자 요청) —
+                  하위 메뉴를 보여주기만 하고, 실제 이동은 그 안의 항목(「자관」 등)을 직접 눌렀을 때만 한다.
+                  안 읽은 알림이 있는 메뉴에 점 (4.13) */}
+              <button onClick={e => e.preventDefault()}>
                 {item.label}{item.children.some(c => dotHrefs.has(c.href)) && <small className="nd">●</small>}
               </button>
               <div className="sub">
