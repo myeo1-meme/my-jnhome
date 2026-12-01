@@ -251,7 +251,7 @@ export default function RelDetailPage() {
   const { familyOf } = useFonts();
   // 관리 버튼(EDIT·DELETE·＋ RELATION·AU ＋·멤버·기록 추가…)은 프로필 메뉴의 편집모드를 켰을 때만 보인다
   // (커플홈 사용자 요청 — 깔끔한 화면을 보려고 로그아웃하기 귀찮다). 권한 판정은 그대로 isAdmin
-  const { editOn, toggleEdit } = useMainStore();
+  const { editOn } = useMainStore();
   const tool = isAdmin && editOn;
   const [ms, patchMenu] = useMenuSettings();   // 자관을 지우면 메뉴 항목도 뺀다 (커플홈 — 자관마다 메뉴 항목)
   // 캐릭터 이름 폰트 — 지정이 없으면 기본 세리프 원본 (커플홈: 타이틀 폰트를 따라가지 않는다)
@@ -935,22 +935,13 @@ export default function RelDetailPage() {
         </div>
       )}
 
-      {/* 편집모드가 꺼져 있으면 EDIT·＋RELATION·멤버 추가가 안 보여 「수정이 안 된다」로 오해된다
-          (사용자 제보) — 관리자에게만 흐릿하게 켜기 버튼을 둔다. 깔끔한 화면은 그대로 */}
-      {isAdmin && !tool && (
-        <div className="rel-admin-actions">
-          <button className="btn btn-dark" style={{ height: 30, padding: '0 13px', fontSize: 11, opacity: .55 }}
-            data-tip="EDIT · ＋ RELATION · 멤버·AU 추가가 나타납니다" onClick={() => toggleEdit()}>✎ 편집모드</button>
-        </div>
-      )}
-
       {/* 자관 전환 (커플홈) — 목록 페이지 대신, 자관이 둘 이상일 때만 좌상단에 칩으로.
           첫 번째(저장 순서)가 메뉴 「자관」으로 들어왔을 때 열리는 대표 자관이다 */}
       {(() => {
         const list = openableRels(rels, { isAdmin, loggedIn: !!user });
         if (list.length < 2) return null;
         return (
-          <div className={`rel-switch ${isAdmin ? 'under' : ''}`}>
+          <div className={`rel-switch ${tool ? 'under' : ''}`}>
             {list.map(r => (
               <button key={r.id} type="button" className={r.id === rel.id ? 'on' : ''}
                 onClick={() => { if (r.id !== rel.id) router.push(relPath(r)); }}>
@@ -1084,14 +1075,16 @@ export default function RelDetailPage() {
                   )}
                 </>
               ) : (
-                <div className="ph" style={{ position: 'absolute', inset: 0 }}>
-                  {isAdmin ? (
-                    <button type="button" className="btn btn-ghost" disabled={artUp}
-                      style={{ zIndex: 3, background: 'rgba(255,255,255,.9)', color: '#1b1e23' }}
-                      onClick={e => { e.stopPropagation(); artFileRef.current?.click(); }}>
-                      {artUp ? '올리는 중…' : '＋ 메인 일러스트 올리기'}
-                    </button>
-                  ) : <span>MAIN ILLUST</span>}
+                <div className={`ph ${isAdmin ? 'ph-up' : ''}`} style={{ position: 'absolute', inset: 0 }}
+                  role={isAdmin ? 'button' : undefined} tabIndex={isAdmin ? 0 : undefined}
+                  onClick={e => { if (!isAdmin) return; e.stopPropagation(); if (!artUp) artFileRef.current?.click(); }}
+                  onKeyDown={e => { if (isAdmin && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!artUp) artFileRef.current?.click(); } }}
+                  onDragOver={e => { if (isAdmin) e.preventDefault(); }}
+                  onDrop={e => { if (!isAdmin) return; e.preventDefault(); void addMainArts(e.dataTransfer.files); }}>
+                  <span>MAIN ILLUST</span>
+                  {isAdmin && (
+                    <em className="ph-up-hint">{artUp ? '올리는 중…' : '＋ 클릭하거나 이미지를 끌어다 놓아 추가'}</em>
+                  )}
                 </div>
               )}
             </div>
@@ -1189,14 +1182,16 @@ export default function RelDetailPage() {
                 )}
               </>
             ) : (
-              <div className="ph" style={{ position: 'absolute', inset: 0 }}>
-                {isAdmin ? (
-                  <button type="button" className="btn btn-ghost" disabled={artUp}
-                    style={{ zIndex: 3, background: 'rgba(255,255,255,.9)', color: '#1b1e23' }}
-                    onClick={e => { e.stopPropagation(); artFileRef.current?.click(); }}>
-                    {artUp ? '올리는 중…' : '＋ 그룹 일러스트 올리기'}
-                  </button>
-                ) : <span>GROUP ILLUST</span>}
+              <div className={`ph ${isAdmin ? 'ph-up' : ''}`} style={{ position: 'absolute', inset: 0 }}
+                role={isAdmin ? 'button' : undefined} tabIndex={isAdmin ? 0 : undefined}
+                onClick={e => { if (!isAdmin) return; e.stopPropagation(); if (!artUp) artFileRef.current?.click(); }}
+                onKeyDown={e => { if (isAdmin && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!artUp) artFileRef.current?.click(); } }}
+                onDragOver={e => { if (isAdmin) e.preventDefault(); }}
+                onDrop={e => { if (!isAdmin) return; e.preventDefault(); void addMainArts(e.dataTransfer.files); }}>
+                <span>GROUP ILLUST</span>
+                {isAdmin && (
+                  <em className="ph-up-hint">{artUp ? '올리는 중…' : '＋ 클릭하거나 이미지를 끌어다 놓아 추가'}</em>
+                )}
               </div>
             )}
           </div>

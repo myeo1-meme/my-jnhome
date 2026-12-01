@@ -264,6 +264,14 @@ export function TopBar() {
       {user ? (
         <div className="user-wrap" ref={userRef}>
           <div className="user-chip" onClick={() => setMenuOpen(o => !o)}>
+            {/* 편집모드 바로가기 — 알림 종 옆 (사용자 요청). 편집할 수 있는 페이지에서만 */}
+            {isAdmin && (editAvailable || editOn) && (
+              <button type="button" className={`edit-quick ${editOn ? 'on' : ''}`}
+                data-tip={editOn ? '편집모드 끄기' : '편집모드 켜기 — 수정·추가 버튼이 나타납니다'}
+                onClick={e => { e.stopPropagation(); setMenuOpen(false); setNotifOpen(false); toggleEdit(); }}>
+                ✎<span className="t"> {editOn ? '편집중' : '편집'}</span>
+              </button>
+            )}
             {/* 알림 종 (4.13) — 클릭 시 알림 드롭다운 (프로필 메뉴와 별개) */}
             <span className="badge-dot" data-n={String(Math.min(9, unread.length))}
               onClick={e => { e.stopPropagation(); setMenuOpen(false); setNotifOpen(o => !o); }}>
