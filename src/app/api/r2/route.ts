@@ -15,6 +15,8 @@ import { verifyIdToken, isAdminUid, bearerToken } from '@/lib/serverAuth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// 기본 10초(Hobby)로는 파일이 많을 때 용량 조회+업로드가 시간 안에 끝나지 않을 수 있다
+export const maxDuration = 60;
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 // 사진 한 장 최대 용량 (사용자 요청 — 10MB로 제한, 전엔 storage.rules와 같은 20MB였다)
@@ -26,9 +28,15 @@ const QUOTA_BYTES = 9 * 1024 * 1024 * 1024;
 /** 지금까지 버킷에 쌓인 총 용량 — 매 업로드 전에 이걸로 한도를 넘는지 본다.
  *  파일이 아주 많아지면(수만 개) 이 목록 조회 자체가 느려질 수 있는데, 그때는
  *  r2List를 캐시하거나 R2 자체 사용량 API로 바꾸면 된다 — 지금 규모에서는 충분하다. */
+// 매 업로드마다 버킷 전체 목록을 읽으면 파일이 늘수록 느려져 업로드가 멈춘 듯 보인다 —
+// 60초 동안은 직전 조회값을 쓰고, 올린 만큼은 바로 더해 둔다
+let usedCache: { at: number; bytes: number } | null = null;
 async function bucketUsedBytes(cfg: NonNullable<ReturnType<typeof r2Config>>): Promise<number> {
+  if (usedCache && Date.now() - usedCache.at < 60_000) return usedCache.bytes;
   const rows = await r2List(cfg);
-  return rows.reduce((sum, r) => sum + (r.size || 0), 0);
+  const bytes = rows.reduce((sum, r) => sum + (r.size || 0), 0);
+  usedCache = { at: Date.now(), bytes };
+  return bytes;
 }
 
 export async function POST(req: NextRequest) {
@@ -60,6 +68,7 @@ export async function POST(req: NextRequest) {
   const buf = Buffer.from(await file.arrayBuffer());
   try {
     const url = await r2Put(cfg, key, buf, file.type || 'application/octet-stream');
+    if (usedCache) usedCache.bytes += file.size;
     return NextResponse.json({ url }, { headers: NO_STORE });
   } catch (e) {
     return NextResponse.json({ error: 'upload-failed', message: (e as Error)?.message }, { status: 502, headers: NO_STORE });

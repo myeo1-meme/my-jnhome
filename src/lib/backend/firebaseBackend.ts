@@ -31,9 +31,25 @@ async function uploadFileViaR2(auth: AuthLike, blob: Blob, ext: string): Promise
   const form = new FormData();
   form.set('file', blob, `file.${ext}`);
   form.set('ext', ext);
-  const r = await authedFetch(auth, '/api/r2', { method: 'POST', body: form });
+  // 응답이 없으면 영원히 기다리지 않는다 (「올리는 중」 무한 로딩 방지)
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 80_000);
+  let r: Response;
+  try {
+    r = await authedFetch(auth, '/api/r2', { method: 'POST', body: form, signal: ctrl.signal });
+  } catch (e) {
+    if ((e as Error)?.name === 'AbortError') throw new Error('서버 응답이 없어 업로드를 중단했습니다. 잠시 후 다시 시도해 주세요.');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
+    // Vercel이 본문 4.5MB 초과를 앱 코드 이전에 거절하면 JSON이 아닌 응답이 온다
+    if (r.status === 413) throw new Error('사진 용량이 서버 허용치를 넘었습니다. 용량을 줄여서 다시 올려주세요.');
+    if (r.status === 401) throw new Error('로그인이 만료되었습니다. 다시 로그인해 주세요.');
+    if (r.status === 503) throw new Error('이미지 저장소(R2) 설정이 되어 있지 않습니다. 환경변수를 확인해 주세요.');
+    if (r.status === 504) throw new Error('서버가 시간 안에 응답하지 못했습니다. 잠시 후 다시 시도해 주세요.');
     const err = (j as { error?: string }).error;
     // 사용자에게 뜨는 안내문 — 서버가 돌려준 원인 코드(too-large/quota-exceeded)를 말로 풀어준다
     if (err === 'too-large') throw new Error('사진 한 장은 10MB를 넘을 수 없습니다. 용량을 줄여서 다시 올려주세요.');

@@ -90,18 +90,66 @@ export async function putBlob(blob: Blob): Promise<string> {
   return job;
 }
 
+/* 업로드 한 건의 최대 대기 시간 — 서버가 응답을 안 주면 「올리는 중」이 영원히 남던 문제 (사용자 제보).
+   시간이 지나면 실패로 처리해 로딩 표시를 내리고, 같은 파일을 다시 올릴 수 있게 한다. */
+const UPLOAD_TIMEOUT_MS = 90_000;
+export const UPLOAD_ERR_EVT = 'ohome-upload-error';
+
+/* Vercel 서버리스 함수는 요청 본문이 4.5MB를 넘으면 앱 코드가 돌기도 전에 거절한다
+   (「10MB 이하인데 업로드가 안 된다」의 원인). 서버 모드에서 이보다 큰 그림은 브라우저에서
+   화질을 최대한 지키며 줄여서 올린다. GIF·SVG·동영상은 줄일 수 없어 안내만 한다. */
+const PROXY_LIMIT = 4 * 1024 * 1024;
+
+function canvasToBlob(c: HTMLCanvasElement, type: string, q: number): Promise<Blob | null> {
+  return new Promise(res => c.toBlob(b => res(b), type, q));
+}
+
+async function shrinkForUpload(blob: Blob): Promise<Blob> {
+  if (blob.size <= PROXY_LIMIT) return blob;
+  const t = blob.type;
+  if (!/^image\/(png|jpeg|webp)$/.test(t)) {
+    throw new Error('이 파일은 4MB를 넘어 올릴 수 없습니다. (GIF·SVG·동영상은 자동으로 줄일 수 없어요 — 용량을 줄여서 다시 올려 주세요)');
+  }
+  const bmp = await createImageBitmap(blob);
+  const outType = t === 'image/jpeg' ? 'image/jpeg' : 'image/webp';   // PNG 투명도는 webp로 유지
+  const target = PROXY_LIMIT * 0.95;
+  for (const scale of [1, 0.85, 0.7, 0.55, 0.4]) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(bmp.width * scale));
+    c.height = Math.max(1, Math.round(bmp.height * scale));
+    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+    for (const q of [0.92, 0.85, 0.75]) {
+      const out = await canvasToBlob(c, outType, q);
+      if (out && out.size <= target) { bmp.close?.(); return out; }
+    }
+  }
+  bmp.close?.();
+  throw new Error('이미지를 4MB 아래로 줄이지 못했습니다. 해상도를 낮춰서 다시 올려 주세요.');
+}
+
 async function putBlobNew(blob: Blob): Promise<string> {
   bump(1);
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await putBlobRaw(blob);
+    const timeout = new Promise<never>((_, rej) => {
+      timer = setTimeout(() => rej(new Error('업로드 시간이 너무 오래 걸려 중단했습니다. 잠시 후 다시 시도해 주세요.')), UPLOAD_TIMEOUT_MS);
+    });
+    return await Promise.race([putBlobRaw(blob), timeout]);
+  } catch (e) {
+    window.dispatchEvent(new CustomEvent(UPLOAD_ERR_EVT, { detail: e instanceof Error ? e.message : String(e) }));
+    throw e;
   } finally {
+    if (timer) clearTimeout(timer);
     bump(-1);
   }
 }
 
 async function putBlobRaw(blob: Blob): Promise<string> {
   const be = isServerMode() ? backend() : null;
-  if (be) return be.uploadFile(blob, extOf(blob));   // 서버 모드 — 공개 URL 반환
+  if (be) {
+    const small = await shrinkForUpload(blob);
+    return be.uploadFile(small, extOf(small));   // 서버 모드 — 공개 URL 반환
+  }
   const id = newId();
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {

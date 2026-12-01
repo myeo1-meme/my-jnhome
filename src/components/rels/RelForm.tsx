@@ -343,7 +343,20 @@ export function RelForm({ initial, auId, myChars, memberNames, existingIds, onSa
       if (!isValidSlug(slug)) { toast('주소는 영문 소문자·숫자·하이픈만 쓸 수 있습니다'); return; }
       if (existingIds?.includes(slug)) { toast('이미 사용 중인 주소입니다 — 다른 주소를 입력해 주세요'); return; }
     }
-    const artIds = await Promise.all(arts.map(a => (a.file ? putBlob(a.file) : Promise.resolve(a.ref!))));
+    // 업로드가 실패하면 사유는 전역 토스트로 나가고, 여기서는 저장을 멈춘다 — 입력한 내용은 그대로 남는다
+    let artIds: string[];
+    let headerRef: string | undefined;
+    let fullRefs: Record<string, string | undefined> | undefined;
+    try {
+      artIds = await Promise.all(arts.map(a => (a.file ? putBlob(a.file) : Promise.resolve(a.ref!))));
+      headerRef = headerFile ? await putBlob(headerFile) : (headerRemoved ? undefined : initHeaderId);
+      fullRefs = pairMembers.length
+        ? Object.fromEntries(await Promise.all(pairMembers.map(async m => {
+          const d = fulls[m.charId];
+          return [m.charId, d ? (d.file ? await putBlob(d.file) : d.ref) : undefined] as const;
+        })))
+        : undefined;
+    } catch { return; }
     onSave({
       // 수정에서 정한 주소는 별명으로 (v2.0) — 신규는 rels/new가 이 값을 id로 쓴다
       slug: slug.trim() || undefined,
@@ -353,7 +366,7 @@ export function RelForm({ initial, auId, myChars, memberNames, existingIds, onSa
       kind, visibility, fontId, bodyFontId, titleSize, titleBold,
       arts: artIds,
       thumbCrop,
-      headerImgId: headerFile ? await putBlob(headerFile) : (headerRemoved ? undefined : initHeaderId),
+      headerImgId: headerRef,
       headerCrop: headerRemoved ? undefined : headerCrop,
       headerBlur: headerRemoved ? undefined : headerBlur,
       headerRemoved,
@@ -379,12 +392,7 @@ export function RelForm({ initial, auId, myChars, memberNames, existingIds, onSa
       auName: auObj ? auName.trim() : undefined,
       auSlug: auObj ? auSlug.trim() : undefined,
       qaHide: qaHide || undefined,
-      fulls: pairMembers.length
-        ? Object.fromEntries(await Promise.all(pairMembers.map(async m => {
-          const d = fulls[m.charId];
-          return [m.charId, d ? (d.file ? await putBlob(d.file) : d.ref) : undefined] as const;
-        })))
-        : undefined,
+      fulls: fullRefs,
       fullScales: pairMembers.length ? fullScales : undefined,
       fullOffsets: pairMembers.length ? fullOffsets : undefined,
       quotes: pairMembers.length ? quotes : undefined,

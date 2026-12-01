@@ -68,7 +68,8 @@ export function RichEditor({ value, onChange, placeholder }: {
       editor.chain().focus().setImage({ src }).run();
     } catch (e) {
       // 조용히 실패하면 「올렸는데 왜 안 들어가지」가 된다 — 사유를 그대로 보여 준다
-      toast(`이미지를 올리지 못했습니다 — ${e instanceof Error ? e.message : String(e)}`);
+      // 사유 토스트는 UploadBusy가 전역으로 띄운다 (blobStore의 업로드 실패 이벤트)
+      void e;
     }
     setBusy(false);
   };

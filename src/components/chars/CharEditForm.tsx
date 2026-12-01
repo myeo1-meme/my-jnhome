@@ -91,7 +91,10 @@ export function CharEditForm({ initial, onSave, onCancel, auMode, existingIds }:
       if (!isValidSlug(slug)) { toast('주소는 영문 소문자·숫자·하이픈만 쓸 수 있습니다'); return; }
       if (existingIds?.includes(slug)) { toast('이미 사용 중인 주소입니다 — 다른 주소를 입력해 주세요'); return; }
     }
-    const artIds = await Promise.all(arts.map(a => (a.file ? putBlob(a.file) : Promise.resolve(a.ref!))));
+    let artIds: string[];
+    try {
+      artIds = await Promise.all(arts.map(a => (a.file ? putBlob(a.file) : Promise.resolve(a.ref!))));
+    } catch { return; }   // 실패 사유는 전역 토스트로 나간다 — 입력한 내용은 그대로 남는다
     onSave({
       id: initial?.id ?? (slug || newId()),
       // 수정에서 정한 주소는 별명으로 (v2.0) — 신규는 주소가 곧 id라 따로 남기지 않는다

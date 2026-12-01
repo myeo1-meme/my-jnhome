@@ -251,7 +251,7 @@ export default function RelDetailPage() {
   const { familyOf } = useFonts();
   // 관리 버튼(EDIT·DELETE·＋ RELATION·AU ＋·멤버·기록 추가…)은 프로필 메뉴의 편집모드를 켰을 때만 보인다
   // (커플홈 사용자 요청 — 깔끔한 화면을 보려고 로그아웃하기 귀찮다). 권한 판정은 그대로 isAdmin
-  const { editOn } = useMainStore();
+  const { editOn, toggleEdit } = useMainStore();
   const tool = isAdmin && editOn;
   const [ms, patchMenu] = useMenuSettings();   // 자관을 지우면 메뉴 항목도 뺀다 (커플홈 — 자관마다 메뉴 항목)
   // 캐릭터 이름 폰트 — 지정이 없으면 기본 세리프 원본 (커플홈: 타이틀 폰트를 따라가지 않는다)
@@ -340,6 +340,8 @@ export default function RelDetailPage() {
   const [tSays, setTSays] = useState<{ id: string; charId: string; text: string }[]>([]);
   const [tlSort, setTlSort] = useState(false); // 타임라인 정렬 모드 (드래그앤드롭)
   const [artIdx, setArtIdx] = useState(0);
+  const [artUp, setArtUp] = useState(false);   // 중앙 일러 업로드 중
+  const artFileRef = useRef<HTMLInputElement>(null);
   /* 중앙 일러 우클릭 → 상세에 보일 위치 조정 (v2.0 사용자 요청).
      리스트 썸네일 좌표만 잡을 수 있고 상세는 못 잡던 것 — 여러 장이면 보고 있는 장을 잡는다.
      표시 영역은 화면 높이에 따라 달라지므로 고정 비율이 아니라 **실제 상자 비율**로 연다. */
@@ -559,6 +561,25 @@ export default function RelDetailPage() {
   const patchAuData = (p: { arts?: string[]; timeline?: TlItem[]; questions?: QaEntry[]; qaEnabled?: boolean; qaPool?: string[] }) => {
     if (isBaseAu) updateRel(p);
     else updateRel({ aus: rel.aus.map(a => (a.id === au!.id ? { ...a, ...p } : a)) });
+  };
+
+  /* 중앙 일러를 상세 화면에서 바로 올린다 (사용자 제보 — 자관을 만든 뒤에는 일러를 넣을 길이 안 보였다).
+     편집모드·EDIT 화면을 거치지 않아도 되고, 지금 보고 있는 AU의 일러로 들어간다 */
+  const addMainArts = async (list: FileList | null) => {
+    if (!list || list.length === 0 || artUp) return;
+    setArtUp(true);
+    try {
+      const refs: string[] = [];
+      for (const f of Array.from(list)) refs.push(await putBlob(f));   // 한 장씩 — 실패해도 앞 장은 남는다
+      const next = [...auArts, ...refs];
+      if (isBaseAu) updateRel({ arts: next, thumbId: rel.thumbId ?? next[0] });
+      else patchAuData({ arts: next });
+      setArtIdx(auArts.length);   // 방금 올린 첫 장을 바로 보여 준다
+      toast(refs.length > 1 ? `일러스트 ${refs.length}장을 추가했습니다` : '일러스트를 추가했습니다');
+    } catch {
+      // 실패 사유는 blobStore가 전역 토스트로 이미 알렸다
+    }
+    setArtUp(false);
   };
 
   /* ---------- 멤버 추가 (내 캐릭터 or 새 상대 캐릭터) ---------- */
@@ -914,13 +935,22 @@ export default function RelDetailPage() {
         </div>
       )}
 
+      {/* 편집모드가 꺼져 있으면 EDIT·＋RELATION·멤버 추가가 안 보여 「수정이 안 된다」로 오해된다
+          (사용자 제보) — 관리자에게만 흐릿하게 켜기 버튼을 둔다. 깔끔한 화면은 그대로 */}
+      {isAdmin && !tool && (
+        <div className="rel-admin-actions">
+          <button className="btn btn-dark" style={{ height: 30, padding: '0 13px', fontSize: 11, opacity: .55 }}
+            data-tip="EDIT · ＋ RELATION · 멤버·AU 추가가 나타납니다" onClick={() => toggleEdit()}>✎ 편집모드</button>
+        </div>
+      )}
+
       {/* 자관 전환 (커플홈) — 목록 페이지 대신, 자관이 둘 이상일 때만 좌상단에 칩으로.
           첫 번째(저장 순서)가 메뉴 「자관」으로 들어왔을 때 열리는 대표 자관이다 */}
       {(() => {
         const list = openableRels(rels, { isAdmin, loggedIn: !!user });
         if (list.length < 2) return null;
         return (
-          <div className={`rel-switch ${tool ? 'under' : ''}`}>
+          <div className={`rel-switch ${isAdmin ? 'under' : ''}`}>
             {list.map(r => (
               <button key={r.id} type="button" className={r.id === rel.id ? 'on' : ''}
                 onClick={() => { if (r.id !== rel.id) router.push(relPath(r)); }}>
@@ -1054,7 +1084,15 @@ export default function RelDetailPage() {
                   )}
                 </>
               ) : (
-                <div className="ph" style={{ position: 'absolute', inset: 0 }}><span>MAIN ILLUST</span></div>
+                <div className="ph" style={{ position: 'absolute', inset: 0 }}>
+                  {isAdmin ? (
+                    <button type="button" className="btn btn-ghost" disabled={artUp}
+                      style={{ zIndex: 3, background: 'rgba(255,255,255,.9)', color: '#1b1e23' }}
+                      onClick={e => { e.stopPropagation(); artFileRef.current?.click(); }}>
+                      {artUp ? '올리는 중…' : '＋ 메인 일러스트 올리기'}
+                    </button>
+                  ) : <span>MAIN ILLUST</span>}
+                </div>
               )}
             </div>
             {/* 스위치 색 — 자관별 지정(EDIT) 없으면 테마·포인트색 (v1.9).
@@ -1151,7 +1189,15 @@ export default function RelDetailPage() {
                 )}
               </>
             ) : (
-              <div className="ph" style={{ position: 'absolute', inset: 0 }}><span>GROUP ILLUST</span></div>
+              <div className="ph" style={{ position: 'absolute', inset: 0 }}>
+                {isAdmin ? (
+                  <button type="button" className="btn btn-ghost" disabled={artUp}
+                    style={{ zIndex: 3, background: 'rgba(255,255,255,.9)', color: '#1b1e23' }}
+                    onClick={e => { e.stopPropagation(); artFileRef.current?.click(); }}>
+                    {artUp ? '올리는 중…' : '＋ 그룹 일러스트 올리기'}
+                  </button>
+                ) : <span>GROUP ILLUST</span>}
+              </div>
             )}
           </div>
         </div>
@@ -1592,10 +1638,15 @@ export default function RelDetailPage() {
         </div>
       </Modal>
 
-{/* 중앙 일러 우클릭 — 상세에 보일 위치 (v2.0 사용자 요청). 여러 장이면 보고 있는 장 */}
+<input ref={artFileRef} type="file" accept="image/*" multiple style={{ display: 'none' }}
+        onChange={e => { void addMainArts(e.target.files); e.target.value = ''; }} />
+      {/* 중앙 일러 우클릭 — 상세에 보일 위치 (v2.0 사용자 요청). 여러 장이면 보고 있는 장 */}
       {artCtx && createPortal(
         <div className="ctx-menu on" style={{ left: artCtx.x, top: artCtx.y }} onClick={e => e.stopPropagation()}>
           <div className="ctx-ttl">중앙 일러{auArts.length > 1 ? ` ${Math.min(artIdx, auArts.length - 1) + 1}/${auArts.length}` : ''}</div>
+          <button onClick={() => { artFileRef.current?.click(); setArtCtx(null); }}>
+            일러스트 추가
+          </button>
           <button onClick={() => { setArtCropOpen({ ref: artCtx.ref, ratio: artBoxRatio() }); setArtCtx(null); }}>
             이미지 위치 조정
           </button>

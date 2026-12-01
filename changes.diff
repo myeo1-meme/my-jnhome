@@ -1,0 +1,360 @@
+diff -ru -x node_modules orig-backup/src/app/api/r2/route.ts my-jnhome-main/src/app/api/r2/route.ts
+--- orig-backup/src/app/api/r2/route.ts	2026-12-01 11:57:12.284163148 +0000
++++ my-jnhome-main/src/app/api/r2/route.ts	2026-12-01 11:57:12.328766275 +0000
+@@ -15,6 +15,8 @@
+ 
+ export const runtime = 'nodejs';
+ export const dynamic = 'force-dynamic';
++// 기본 10초(Hobby)로는 파일이 많을 때 용량 조회+업로드가 시간 안에 끝나지 않을 수 있다
++export const maxDuration = 60;
+ 
+ const NO_STORE = { 'Cache-Control': 'no-store' };
+ // 사진 한 장 최대 용량 (사용자 요청 — 10MB로 제한, 전엔 storage.rules와 같은 20MB였다)
+@@ -26,9 +28,15 @@
+ /** 지금까지 버킷에 쌓인 총 용량 — 매 업로드 전에 이걸로 한도를 넘는지 본다.
+  *  파일이 아주 많아지면(수만 개) 이 목록 조회 자체가 느려질 수 있는데, 그때는
+  *  r2List를 캐시하거나 R2 자체 사용량 API로 바꾸면 된다 — 지금 규모에서는 충분하다. */
++// 매 업로드마다 버킷 전체 목록을 읽으면 파일이 늘수록 느려져 업로드가 멈춘 듯 보인다 —
++// 60초 동안은 직전 조회값을 쓰고, 올린 만큼은 바로 더해 둔다
++let usedCache: { at: number; bytes: number } | null = null;
+ async function bucketUsedBytes(cfg: NonNullable<ReturnType<typeof r2Config>>): Promise<number> {
++  if (usedCache && Date.now() - usedCache.at < 60_000) return usedCache.bytes;
+   const rows = await r2List(cfg);
+-  return rows.reduce((sum, r) => sum + (r.size || 0), 0);
++  const bytes = rows.reduce((sum, r) => sum + (r.size || 0), 0);
++  usedCache = { at: Date.now(), bytes };
++  return bytes;
+ }
+ 
+ export async function POST(req: NextRequest) {
+@@ -60,6 +68,7 @@
+   const buf = Buffer.from(await file.arrayBuffer());
+   try {
+     const url = await r2Put(cfg, key, buf, file.type || 'application/octet-stream');
++    if (usedCache) usedCache.bytes += file.size;
+     return NextResponse.json({ url }, { headers: NO_STORE });
+   } catch (e) {
+     return NextResponse.json({ error: 'upload-failed', message: (e as Error)?.message }, { status: 502, headers: NO_STORE });
+diff -ru -x node_modules orig-backup/src/app/rels/[id]/page.tsx my-jnhome-main/src/app/rels/[id]/page.tsx
+--- orig-backup/src/app/rels/[id]/page.tsx	2026-12-01 11:57:12.285503376 +0000
++++ my-jnhome-main/src/app/rels/[id]/page.tsx	2026-12-01 11:57:34.920288418 +0000
+@@ -251,7 +251,7 @@
+   const { familyOf } = useFonts();
+   // 관리 버튼(EDIT·DELETE·＋ RELATION·AU ＋·멤버·기록 추가…)은 프로필 메뉴의 편집모드를 켰을 때만 보인다
+   // (커플홈 사용자 요청 — 깔끔한 화면을 보려고 로그아웃하기 귀찮다). 권한 판정은 그대로 isAdmin
+-  const { editOn } = useMainStore();
++  const { editOn, toggleEdit } = useMainStore();
+   const tool = isAdmin && editOn;
+   const [ms, patchMenu] = useMenuSettings();   // 자관을 지우면 메뉴 항목도 뺀다 (커플홈 — 자관마다 메뉴 항목)
+   // 캐릭터 이름 폰트 — 지정이 없으면 기본 세리프 원본 (커플홈: 타이틀 폰트를 따라가지 않는다)
+@@ -340,6 +340,8 @@
+   const [tSays, setTSays] = useState<{ id: string; charId: string; text: string }[]>([]);
+   const [tlSort, setTlSort] = useState(false); // 타임라인 정렬 모드 (드래그앤드롭)
+   const [artIdx, setArtIdx] = useState(0);
++  const [artUp, setArtUp] = useState(false);   // 중앙 일러 업로드 중
++  const artFileRef = useRef<HTMLInputElement>(null);
+   /* 중앙 일러 우클릭 → 상세에 보일 위치 조정 (v2.0 사용자 요청).
+      리스트 썸네일 좌표만 잡을 수 있고 상세는 못 잡던 것 — 여러 장이면 보고 있는 장을 잡는다.
+      표시 영역은 화면 높이에 따라 달라지므로 고정 비율이 아니라 **실제 상자 비율**로 연다. */
+@@ -561,6 +563,25 @@
+     else updateRel({ aus: rel.aus.map(a => (a.id === au!.id ? { ...a, ...p } : a)) });
+   };
+ 
++  /* 중앙 일러를 상세 화면에서 바로 올린다 (사용자 제보 — 자관을 만든 뒤에는 일러를 넣을 길이 안 보였다).
++     편집모드·EDIT 화면을 거치지 않아도 되고, 지금 보고 있는 AU의 일러로 들어간다 */
++  const addMainArts = async (list: FileList | null) => {
++    if (!list || list.length === 0 || artUp) return;
++    setArtUp(true);
++    try {
++      const refs: string[] = [];
++      for (const f of Array.from(list)) refs.push(await putBlob(f));   // 한 장씩 — 실패해도 앞 장은 남는다
++      const next = [...auArts, ...refs];
++      if (isBaseAu) updateRel({ arts: next, thumbId: rel.thumbId ?? next[0] });
++      else patchAuData({ arts: next });
++      setArtIdx(auArts.length);   // 방금 올린 첫 장을 바로 보여 준다
++      toast(refs.length > 1 ? `일러스트 ${refs.length}장을 추가했습니다` : '일러스트를 추가했습니다');
++    } catch {
++      // 실패 사유는 blobStore가 전역 토스트로 이미 알렸다
++    }
++    setArtUp(false);
++  };
++
+   /* ---------- 멤버 추가 (내 캐릭터 or 새 상대 캐릭터) ---------- */
+   const candidates = chars.filter(c => !rel.members.some(m => m.charId === c.id));
+   const addMember = () => {
+@@ -914,13 +935,22 @@
+         </div>
+       )}
+ 
++      {/* 편집모드가 꺼져 있으면 EDIT·＋RELATION·멤버 추가가 안 보여 「수정이 안 된다」로 오해된다
++          (사용자 제보) — 관리자에게만 흐릿하게 켜기 버튼을 둔다. 깔끔한 화면은 그대로 */}
++      {isAdmin && !tool && (
++        <div className="rel-admin-actions">
++          <button className="btn btn-dark" style={{ height: 30, padding: '0 13px', fontSize: 11, opacity: .55 }}
++            data-tip="EDIT · ＋ RELATION · 멤버·AU 추가가 나타납니다" onClick={() => toggleEdit()}>✎ 편집모드</button>
++        </div>
++      )}
++
+       {/* 자관 전환 (커플홈) — 목록 페이지 대신, 자관이 둘 이상일 때만 좌상단에 칩으로.
+           첫 번째(저장 순서)가 메뉴 「자관」으로 들어왔을 때 열리는 대표 자관이다 */}
+       {(() => {
+         const list = openableRels(rels, { isAdmin, loggedIn: !!user });
+         if (list.length < 2) return null;
+         return (
+-          <div className={`rel-switch ${tool ? 'under' : ''}`}>
++          <div className={`rel-switch ${isAdmin ? 'under' : ''}`}>
+             {list.map(r => (
+               <button key={r.id} type="button" className={r.id === rel.id ? 'on' : ''}
+                 onClick={() => { if (r.id !== rel.id) router.push(relPath(r)); }}>
+@@ -1054,7 +1084,15 @@
+                   )}
+                 </>
+               ) : (
+-                <div className="ph" style={{ position: 'absolute', inset: 0 }}><span>MAIN ILLUST</span></div>
++                <div className="ph" style={{ position: 'absolute', inset: 0 }}>
++                  {isAdmin ? (
++                    <button type="button" className="btn btn-ghost" disabled={artUp}
++                      style={{ zIndex: 3, background: 'rgba(255,255,255,.9)', color: '#1b1e23' }}
++                      onClick={e => { e.stopPropagation(); artFileRef.current?.click(); }}>
++                      {artUp ? '올리는 중…' : '＋ 메인 일러스트 올리기'}
++                    </button>
++                  ) : <span>MAIN ILLUST</span>}
++                </div>
+               )}
+             </div>
+             {/* 스위치 색 — 자관별 지정(EDIT) 없으면 테마·포인트색 (v1.9).
+@@ -1151,7 +1189,15 @@
+                 )}
+               </>
+             ) : (
+-              <div className="ph" style={{ position: 'absolute', inset: 0 }}><span>GROUP ILLUST</span></div>
++              <div className="ph" style={{ position: 'absolute', inset: 0 }}>
++                {isAdmin ? (
++                  <button type="button" className="btn btn-ghost" disabled={artUp}
++                    style={{ zIndex: 3, background: 'rgba(255,255,255,.9)', color: '#1b1e23' }}
++                    onClick={e => { e.stopPropagation(); artFileRef.current?.click(); }}>
++                    {artUp ? '올리는 중…' : '＋ 그룹 일러스트 올리기'}
++                  </button>
++                ) : <span>GROUP ILLUST</span>}
++              </div>
+             )}
+           </div>
+         </div>
+@@ -1592,10 +1638,15 @@
+         </div>
+       </Modal>
+ 
+-{/* 중앙 일러 우클릭 — 상세에 보일 위치 (v2.0 사용자 요청). 여러 장이면 보고 있는 장 */}
++<input ref={artFileRef} type="file" accept="image/*" multiple style={{ display: 'none' }}
++        onChange={e => { void addMainArts(e.target.files); e.target.value = ''; }} />
++      {/* 중앙 일러 우클릭 — 상세에 보일 위치 (v2.0 사용자 요청). 여러 장이면 보고 있는 장 */}
+       {artCtx && createPortal(
+         <div className="ctx-menu on" style={{ left: artCtx.x, top: artCtx.y }} onClick={e => e.stopPropagation()}>
+           <div className="ctx-ttl">중앙 일러{auArts.length > 1 ? ` ${Math.min(artIdx, auArts.length - 1) + 1}/${auArts.length}` : ''}</div>
++          <button onClick={() => { artFileRef.current?.click(); setArtCtx(null); }}>
++            일러스트 추가
++          </button>
+           <button onClick={() => { setArtCropOpen({ ref: artCtx.ref, ratio: artBoxRatio() }); setArtCtx(null); }}>
+             이미지 위치 조정
+           </button>
+diff -ru -x node_modules orig-backup/src/components/chars/CharEditForm.tsx my-jnhome-main/src/components/chars/CharEditForm.tsx
+--- orig-backup/src/components/chars/CharEditForm.tsx	2026-12-01 11:57:12.286053729 +0000
++++ my-jnhome-main/src/components/chars/CharEditForm.tsx	2026-12-01 11:57:34.922123792 +0000
+@@ -91,7 +91,10 @@
+       if (!isValidSlug(slug)) { toast('주소는 영문 소문자·숫자·하이픈만 쓸 수 있습니다'); return; }
+       if (existingIds?.includes(slug)) { toast('이미 사용 중인 주소입니다 — 다른 주소를 입력해 주세요'); return; }
+     }
+-    const artIds = await Promise.all(arts.map(a => (a.file ? putBlob(a.file) : Promise.resolve(a.ref!))));
++    let artIds: string[];
++    try {
++      artIds = await Promise.all(arts.map(a => (a.file ? putBlob(a.file) : Promise.resolve(a.ref!))));
++    } catch { return; }   // 실패 사유는 전역 토스트로 나간다 — 입력한 내용은 그대로 남는다
+     onSave({
+       id: initial?.id ?? (slug || newId()),
+       // 수정에서 정한 주소는 별명으로 (v2.0) — 신규는 주소가 곧 id라 따로 남기지 않는다
+diff -ru -x node_modules orig-backup/src/components/rels/RelForm.tsx my-jnhome-main/src/components/rels/RelForm.tsx
+--- orig-backup/src/components/rels/RelForm.tsx	2026-12-01 11:57:12.286189181 +0000
++++ my-jnhome-main/src/components/rels/RelForm.tsx	2026-12-01 11:57:34.921770520 +0000
+@@ -343,7 +343,20 @@
+       if (!isValidSlug(slug)) { toast('주소는 영문 소문자·숫자·하이픈만 쓸 수 있습니다'); return; }
+       if (existingIds?.includes(slug)) { toast('이미 사용 중인 주소입니다 — 다른 주소를 입력해 주세요'); return; }
+     }
+-    const artIds = await Promise.all(arts.map(a => (a.file ? putBlob(a.file) : Promise.resolve(a.ref!))));
++    // 업로드가 실패하면 사유는 전역 토스트로 나가고, 여기서는 저장을 멈춘다 — 입력한 내용은 그대로 남는다
++    let artIds: string[];
++    let headerRef: string | undefined;
++    let fullRefs: Record<string, string | undefined> | undefined;
++    try {
++      artIds = await Promise.all(arts.map(a => (a.file ? putBlob(a.file) : Promise.resolve(a.ref!))));
++      headerRef = headerFile ? await putBlob(headerFile) : (headerRemoved ? undefined : initHeaderId);
++      fullRefs = pairMembers.length
++        ? Object.fromEntries(await Promise.all(pairMembers.map(async m => {
++          const d = fulls[m.charId];
++          return [m.charId, d ? (d.file ? await putBlob(d.file) : d.ref) : undefined] as const;
++        })))
++        : undefined;
++    } catch { return; }
+     onSave({
+       // 수정에서 정한 주소는 별명으로 (v2.0) — 신규는 rels/new가 이 값을 id로 쓴다
+       slug: slug.trim() || undefined,
+@@ -353,7 +366,7 @@
+       kind, visibility, fontId, bodyFontId, titleSize, titleBold,
+       arts: artIds,
+       thumbCrop,
+-      headerImgId: headerFile ? await putBlob(headerFile) : (headerRemoved ? undefined : initHeaderId),
++      headerImgId: headerRef,
+       headerCrop: headerRemoved ? undefined : headerCrop,
+       headerBlur: headerRemoved ? undefined : headerBlur,
+       headerRemoved,
+@@ -379,12 +392,7 @@
+       auName: auObj ? auName.trim() : undefined,
+       auSlug: auObj ? auSlug.trim() : undefined,
+       qaHide: qaHide || undefined,
+-      fulls: pairMembers.length
+-        ? Object.fromEntries(await Promise.all(pairMembers.map(async m => {
+-          const d = fulls[m.charId];
+-          return [m.charId, d ? (d.file ? await putBlob(d.file) : d.ref) : undefined] as const;
+-        })))
+-        : undefined,
++      fulls: fullRefs,
+       fullScales: pairMembers.length ? fullScales : undefined,
+       fullOffsets: pairMembers.length ? fullOffsets : undefined,
+       quotes: pairMembers.length ? quotes : undefined,
+diff -ru -x node_modules orig-backup/src/components/shell/UploadBusy.tsx my-jnhome-main/src/components/shell/UploadBusy.tsx
+--- orig-backup/src/components/shell/UploadBusy.tsx	2026-12-01 11:57:12.286471867 +0000
++++ my-jnhome-main/src/components/shell/UploadBusy.tsx	2026-12-01 11:57:12.324658596 +0000
+@@ -3,10 +3,18 @@
+ // 사용자가 업로드를 다시 누르게 되고, 같은 이미지가 여러 장 올라가던 문제.
+ // 중복 자체는 blobStore가 내용 해시로 막고, 여기서는 「지금 올라가는 중」임을 보여 준다.
+ import React from 'react';
+-import { useUploading } from '@/lib/blobStore';
++import { useUploading, UPLOAD_ERR_EVT } from '@/lib/blobStore';
++import { useToast } from '@/components/ui/Toast';
+ 
+ export function UploadBusy() {
+   const n = useUploading();
++  const toast = useToast();
++  // 업로드가 실패하면 이유를 알린다 — 조용히 실패하면 「무한 로딩」처럼 보인다 (사용자 제보)
++  React.useEffect(() => {
++    const h = (e: Event) => toast(`이미지를 올리지 못했습니다 — ${String((e as CustomEvent).detail ?? '')}`);
++    window.addEventListener(UPLOAD_ERR_EVT, h);
++    return () => window.removeEventListener(UPLOAD_ERR_EVT, h);
++  }, [toast]);
+   if (n <= 0) return null;
+   return (
+     <div className="up-busy" role="status" aria-live="polite">
+diff -ru -x node_modules orig-backup/src/components/ui/RichEditor.tsx my-jnhome-main/src/components/ui/RichEditor.tsx
+--- orig-backup/src/components/ui/RichEditor.tsx	2026-12-01 11:57:12.286709980 +0000
++++ my-jnhome-main/src/components/ui/RichEditor.tsx	2026-12-01 11:57:12.324880445 +0000
+@@ -68,7 +68,8 @@
+       editor.chain().focus().setImage({ src }).run();
+     } catch (e) {
+       // 조용히 실패하면 「올렸는데 왜 안 들어가지」가 된다 — 사유를 그대로 보여 준다
+-      toast(`이미지를 올리지 못했습니다 — ${e instanceof Error ? e.message : String(e)}`);
++      // 사유 토스트는 UploadBusy가 전역으로 띄운다 (blobStore의 업로드 실패 이벤트)
++      void e;
+     }
+     setBusy(false);
+   };
+diff -ru -x node_modules orig-backup/src/lib/backend/firebaseBackend.ts my-jnhome-main/src/lib/backend/firebaseBackend.ts
+--- orig-backup/src/lib/backend/firebaseBackend.ts	2026-12-01 11:57:12.286872922 +0000
++++ my-jnhome-main/src/lib/backend/firebaseBackend.ts	2026-12-01 11:57:12.327683264 +0000
+@@ -31,9 +31,25 @@
+   const form = new FormData();
+   form.set('file', blob, `file.${ext}`);
+   form.set('ext', ext);
+-  const r = await authedFetch(auth, '/api/r2', { method: 'POST', body: form });
++  // 응답이 없으면 영원히 기다리지 않는다 (「올리는 중」 무한 로딩 방지)
++  const ctrl = new AbortController();
++  const timer = setTimeout(() => ctrl.abort(), 80_000);
++  let r: Response;
++  try {
++    r = await authedFetch(auth, '/api/r2', { method: 'POST', body: form, signal: ctrl.signal });
++  } catch (e) {
++    if ((e as Error)?.name === 'AbortError') throw new Error('서버 응답이 없어 업로드를 중단했습니다. 잠시 후 다시 시도해 주세요.');
++    throw e;
++  } finally {
++    clearTimeout(timer);
++  }
+   const j = await r.json().catch(() => ({}));
+   if (!r.ok) {
++    // Vercel이 본문 4.5MB 초과를 앱 코드 이전에 거절하면 JSON이 아닌 응답이 온다
++    if (r.status === 413) throw new Error('사진 용량이 서버 허용치를 넘었습니다. 용량을 줄여서 다시 올려주세요.');
++    if (r.status === 401) throw new Error('로그인이 만료되었습니다. 다시 로그인해 주세요.');
++    if (r.status === 503) throw new Error('이미지 저장소(R2) 설정이 되어 있지 않습니다. 환경변수를 확인해 주세요.');
++    if (r.status === 504) throw new Error('서버가 시간 안에 응답하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+     const err = (j as { error?: string }).error;
+     // 사용자에게 뜨는 안내문 — 서버가 돌려준 원인 코드(too-large/quota-exceeded)를 말로 풀어준다
+     if (err === 'too-large') throw new Error('사진 한 장은 10MB를 넘을 수 없습니다. 용량을 줄여서 다시 올려주세요.');
+diff -ru -x node_modules orig-backup/src/lib/blobStore.tsx my-jnhome-main/src/lib/blobStore.tsx
+--- orig-backup/src/lib/blobStore.tsx	2026-12-01 11:57:12.286933254 +0000
++++ my-jnhome-main/src/lib/blobStore.tsx	2026-12-01 11:57:12.324453510 +0000
+@@ -90,18 +90,66 @@
+   return job;
+ }
+ 
++/* 업로드 한 건의 최대 대기 시간 — 서버가 응답을 안 주면 「올리는 중」이 영원히 남던 문제 (사용자 제보).
++   시간이 지나면 실패로 처리해 로딩 표시를 내리고, 같은 파일을 다시 올릴 수 있게 한다. */
++const UPLOAD_TIMEOUT_MS = 90_000;
++export const UPLOAD_ERR_EVT = 'ohome-upload-error';
++
++/* Vercel 서버리스 함수는 요청 본문이 4.5MB를 넘으면 앱 코드가 돌기도 전에 거절한다
++   (「10MB 이하인데 업로드가 안 된다」의 원인). 서버 모드에서 이보다 큰 그림은 브라우저에서
++   화질을 최대한 지키며 줄여서 올린다. GIF·SVG·동영상은 줄일 수 없어 안내만 한다. */
++const PROXY_LIMIT = 4 * 1024 * 1024;
++
++function canvasToBlob(c: HTMLCanvasElement, type: string, q: number): Promise<Blob | null> {
++  return new Promise(res => c.toBlob(b => res(b), type, q));
++}
++
++async function shrinkForUpload(blob: Blob): Promise<Blob> {
++  if (blob.size <= PROXY_LIMIT) return blob;
++  const t = blob.type;
++  if (!/^image\/(png|jpeg|webp)$/.test(t)) {
++    throw new Error('이 파일은 4MB를 넘어 올릴 수 없습니다. (GIF·SVG·동영상은 자동으로 줄일 수 없어요 — 용량을 줄여서 다시 올려 주세요)');
++  }
++  const bmp = await createImageBitmap(blob);
++  const outType = t === 'image/jpeg' ? 'image/jpeg' : 'image/webp';   // PNG 투명도는 webp로 유지
++  const target = PROXY_LIMIT * 0.95;
++  for (const scale of [1, 0.85, 0.7, 0.55, 0.4]) {
++    const c = document.createElement('canvas');
++    c.width = Math.max(1, Math.round(bmp.width * scale));
++    c.height = Math.max(1, Math.round(bmp.height * scale));
++    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
++    for (const q of [0.92, 0.85, 0.75]) {
++      const out = await canvasToBlob(c, outType, q);
++      if (out && out.size <= target) { bmp.close?.(); return out; }
++    }
++  }
++  bmp.close?.();
++  throw new Error('이미지를 4MB 아래로 줄이지 못했습니다. 해상도를 낮춰서 다시 올려 주세요.');
++}
++
+ async function putBlobNew(blob: Blob): Promise<string> {
+   bump(1);
++  let timer: ReturnType<typeof setTimeout> | undefined;
+   try {
+-    return await putBlobRaw(blob);
++    const timeout = new Promise<never>((_, rej) => {
++      timer = setTimeout(() => rej(new Error('업로드 시간이 너무 오래 걸려 중단했습니다. 잠시 후 다시 시도해 주세요.')), UPLOAD_TIMEOUT_MS);
++    });
++    return await Promise.race([putBlobRaw(blob), timeout]);
++  } catch (e) {
++    window.dispatchEvent(new CustomEvent(UPLOAD_ERR_EVT, { detail: e instanceof Error ? e.message : String(e) }));
++    throw e;
+   } finally {
++    if (timer) clearTimeout(timer);
+     bump(-1);
+   }
+ }
+ 
+ async function putBlobRaw(blob: Blob): Promise<string> {
+   const be = isServerMode() ? backend() : null;
+-  if (be) return be.uploadFile(blob, extOf(blob));   // 서버 모드 — 공개 URL 반환
++  if (be) {
++    const small = await shrinkForUpload(blob);
++    return be.uploadFile(small, extOf(small));   // 서버 모드 — 공개 URL 반환
++  }
+   const id = newId();
+   const db = await openDb();
+   await new Promise<void>((resolve, reject) => {
