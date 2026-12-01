@@ -33,7 +33,13 @@ async function uploadFileViaR2(auth: AuthLike, blob: Blob, ext: string): Promise
   form.set('ext', ext);
   const r = await authedFetch(auth, '/api/r2', { method: 'POST', body: form });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((j as { error?: string }).error ?? '업로드하지 못했습니다.');
+  if (!r.ok) {
+    const err = (j as { error?: string }).error;
+    // 사용자에게 뜨는 안내문 — 서버가 돌려준 원인 코드(too-large/quota-exceeded)를 말로 풀어준다
+    if (err === 'too-large') throw new Error('사진 한 장은 10MB를 넘을 수 없습니다. 용량을 줄여서 다시 올려주세요.');
+    if (err === 'quota-exceeded') throw new Error('이미지 저장 용량이 가득 찼습니다(월 무료 한도 9GB). 관리자에게 문의해 주세요.');
+    throw new Error(err ?? '업로드하지 못했습니다.');
+  }
   return (j as { url: string }).url;
 }
 

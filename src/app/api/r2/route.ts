@@ -17,7 +17,19 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
-const MAX_SIZE = 20 * 1024 * 1024;   // storage.rules와 같은 한도(20MB)
+// 사진 한 장 최대 용량 (사용자 요청 — 10MB로 제한, 전엔 storage.rules와 같은 20MB였다)
+const MAX_SIZE = 10 * 1024 * 1024;
+// R2 무료 한도는 10GB/월인데, 거기 바짝 붙이지 않고 9GB에서 막는다 — 그래야 한도를
+// 넘기 전에 여유를 두고 멈춘다 (사용자 요청: "9GB 넘을 것 같으면 강제 거부")
+const QUOTA_BYTES = 9 * 1024 * 1024 * 1024;
+
+/** 지금까지 버킷에 쌓인 총 용량 — 매 업로드 전에 이걸로 한도를 넘는지 본다.
+ *  파일이 아주 많아지면(수만 개) 이 목록 조회 자체가 느려질 수 있는데, 그때는
+ *  r2List를 캐시하거나 R2 자체 사용량 API로 바꾸면 된다 — 지금 규모에서는 충분하다. */
+async function bucketUsedBytes(cfg: NonNullable<ReturnType<typeof r2Config>>): Promise<number> {
+  const rows = await r2List(cfg);
+  return rows.reduce((sum, r) => sum + (r.size || 0), 0);
+}
 
 export async function POST(req: NextRequest) {
   const cfg = r2Config();
@@ -31,6 +43,17 @@ export async function POST(req: NextRequest) {
   const file = form.get('file');
   if (!(file instanceof File)) return NextResponse.json({ error: 'no-file' }, { status: 400, headers: NO_STORE });
   if (file.size > MAX_SIZE) return NextResponse.json({ error: 'too-large' }, { status: 413, headers: NO_STORE });
+
+  // 이 파일을 더하면 9GB를 넘기는지 먼저 확인 — 넘기면 R2에 올리지 않고 바로 거부
+  try {
+    const used = await bucketUsedBytes(cfg);
+    if (used + file.size > QUOTA_BYTES) {
+      return NextResponse.json({ error: 'quota-exceeded', usedBytes: used, quotaBytes: QUOTA_BYTES }, { status: 507, headers: NO_STORE });
+    }
+  } catch (e) {
+    // 용량 조회 자체가 실패하면 — 모르는 채로 올려서 한도를 넘기는 것보다는 안전하게 막는다
+    return NextResponse.json({ error: 'quota-check-failed', message: (e as Error)?.message }, { status: 502, headers: NO_STORE });
+  }
 
   const ext = (String(form.get('ext') ?? '').trim() || file.name.split('.').pop() || 'bin');
   const key = newObjectKey(ext);
