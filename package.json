@@ -9,7 +9,6 @@
     "pack": "node scripts/pack.mjs"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1182.0",
     "@tiptap/extension-image": "^3.30.2",
     "@tiptap/pm": "^3.30.2",
     "@tiptap/react": "^3.30.2",

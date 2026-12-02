@@ -524,10 +524,10 @@ a{color:inherit;text-decoration:none}
 /* 지문(디스크립션) — 캐릭터 없이 가운데 정렬 서술 (v1.8) */
 .msg-desc{align-self:center;text-align:center;max-width:82%;font-size:calc(12.5px*var(--fs,1));line-height:1.8;color:#4a505a;padding:2px 0;white-space:pre-line;position:relative}
 /* 역극 메신저 모양 (커플홈 사용자 요청) — 아이폰 문자(iMessage): 내 쪽 파란 말풍선 · 상대 회색, 꼬리는 묶음 마지막에만 */
-.rp-msgs.imsg{gap:2px;padding:14px 12px;background:var(--panel-solid)}
+.rp-msgs.imsg{gap:3px;padding:14px 12px;background:var(--panel-solid)}
 /* 메신저(양쪽 프로필, v2.2 사용자 요청) — 말풍선 모양만 아이폰 문자를 빌리고, 배경은 지정하지
    않아 패널(디자인 탭에서 정한 사이트 배경)을 그대로 따른다 */
-.rp-msgs.kakao{gap:2px;padding:14px 12px}
+.rp-msgs.kakao{gap:3px;padding:14px 12px}
 .im-sys{align-self:center;text-align:center;max-width:82%;font-size:calc(11.5px*var(--fs,1));line-height:1.7;color:#8e8e93;margin:6px 0;white-space:pre-line;position:relative}
 .im-msg{display:flex;align-items:flex-end;gap:6px;max-width:min(100%,max(var(--bub-min,300px),72%));position:relative}
 .im-msg.them{align-self:flex-start;gap:8px}   /* 말풍선 꼬리는 없앴다 (사용자 요청) — 모든 모드에서 둥근 말풍선만 */
@@ -539,7 +539,7 @@ a{color:inherit;text-decoration:none}
 .im-msg.me .im-col{align-items:flex-end}
 /* 보낸 캐릭터 이름 — 말풍선 왼쪽 끝에 맞춘다 (사용자 제보: 글씨 시작선(12px 안쪽)에 맞추니 떠 보였다) */
 .im-who{font-size:calc(10px*var(--fs,1));color:#8e8e93;margin:0 0 3px 4px;font-family:var(--sans-base);white-space:nowrap}
-.im-bub{position:relative;padding:6px 12px;border-radius:18px;font-size:calc(13px*var(--fs,1));line-height:1.45;white-space:pre-line;word-break:break-word;font-family:var(--sans-base);
+.im-bub{position:relative;padding:7px 12px;border-radius:18px;font-size:calc(13px*var(--fs,1));line-height:1.45;white-space:pre-line;word-break:break-word;font-family:var(--sans-base);
   background:#e9e9eb;color:#000;max-width:100%;min-width:calc(13px*var(--fs,1) + 24px)}   /* 최소 폭 = 한글 한 글자 + 여백 (사용자 확정 — 「...」만 쳐도 찌그러지지 않게) */
 .im-msg.me .im-bub{background:#0b84ff;color:#fff;text-align:left}   /* 말풍선만 오른쪽, 글씨는 왼쪽 정렬 (사용자 요청) */
 /* 메신저(양쪽 프로필) — 좌우 색 구분 없이 둘 다 왼쪽(옅은 회색) 색으로 통일 (사용자 요청).
@@ -555,16 +555,17 @@ a{color:inherit;text-decoration:none}
 /* 메신저(양쪽 프로필) 말풍선 — 참고 이미지 모양 (사용자 요청): 얼굴은 위쪽, 이름은 굵게 말풍선 위,
    시각은 말풍선 아래("오전 3:22"). 말풍선은 흰색 + 옅은 그림자, 안쪽 아래 모서리만 덜 둥글게(꼬리 아님).
    배경은 따르지 않고 사이트 패널 그대로. 같은 캐릭터가 이어 말하면 묶음(얼굴·이름은 첫 말풍선에만, 시각은 묶음 맨 끝에 한 번)으로 딱 붙여 그린다 */
-.rp-msgs.kakao{gap:2px}
+.rp-msgs.kakao{gap:3px}
 .im-msg.kakao{align-items:flex-start;gap:10px}
 .im-msg.kakao.first{margin-top:10px}
 .im-msg.kakao .im-face{width:34px;height:34px;align-self:flex-start}
 .im-msg.kakao .im-face .f{width:34px;height:34px}
+.im-msg.kakao:not(.first) .im-face{height:0}   /* 묶음 중간 줄의 빈 얼굴칸은 폭만 남기고 높이는 0 — 높이가 남으면 한 줄짜리 말풍선 아래만 틈이 더 벌어졌다 */
 .im-msg.kakao .im-col{align-items:flex-start}
 .im-msg.kakao.me .im-col{align-items:flex-end}
 .im-msg.kakao .im-who{font-size:calc(12px*var(--fs,1));font-weight:700;color:#3d4350;margin:0 4px 4px}
 .im-msg.kakao.me .im-who{text-align:right}
-.rp-msgs.kakao .im-msg.kakao .im-bub{background:#fff;color:#23272f;padding:6px 14px;font-size:calc(14px*var(--fs,1));line-height:1.45;
+.rp-msgs.kakao .im-msg.kakao .im-bub{background:#fff;color:#23272f;padding:7px 14px;font-size:calc(14px*var(--fs,1));line-height:1.45;
   border-radius:18px;box-shadow:0 1px 4px rgba(20,24,40,.10),0 0 0 1px rgba(20,24,40,.04)}
 .rp-msgs.kakao .im-msg.kakao.them .im-bub{border-radius:18px 18px 18px 5px}
 .rp-msgs.kakao .im-msg.kakao.me .im-bub{border-radius:18px 18px 5px 18px}

@@ -13,65 +13,16 @@ import { visFloorOf } from '../visFloor';
 
 type FirebaseCfg = Extract<BackendConfig, { kind: 'firebase' }>;
 
-/** Vercel 빌드 때 NEXT_PUBLIC_USE_R2=true 를 넣으면 이미지 저장소만 Cloudflare R2로 바뀐다.
- *  (Firestore·Authentication은 그대로 Firebase — Firebase가 요금제 전환을 강제하는 건 Storage뿐이다) */
-const useR2 = (process.env.NEXT_PUBLIC_USE_R2 ?? '').trim() === 'true';
-
-type AuthLike = { currentUser: { getIdToken: (forceRefresh?: boolean) => Promise<string> } | null };
-
-async function authedFetch(auth: AuthLike, input: string, init: RequestInit = {}) {
-  const token = await auth.currentUser?.getIdToken();
-  if (!token) throw new Error('로그인이 필요합니다.');
-  const headers = new Headers(init.headers);
-  headers.set('authorization', `Bearer ${token}`);
-  return fetch(input, { ...init, headers });
-}
-
-async function uploadFileViaR2(auth: AuthLike, blob: Blob, ext: string): Promise<string> {
-  const form = new FormData();
-  form.set('file', blob, `file.${ext}`);
-  form.set('ext', ext);
-  // 응답이 없으면 영원히 기다리지 않는다 (「올리는 중」 무한 로딩 방지)
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 80_000);
-  let r: Response;
-  try {
-    r = await authedFetch(auth, '/api/r2', { method: 'POST', body: form, signal: ctrl.signal });
-  } catch (e) {
-    if ((e as Error)?.name === 'AbortError') throw new Error('서버 응답이 없어 업로드를 중단했습니다. 잠시 후 다시 시도해 주세요.');
-    throw e;
-  } finally {
-    clearTimeout(timer);
-  }
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    // Vercel이 본문 4.5MB 초과를 앱 코드 이전에 거절하면 JSON이 아닌 응답이 온다
-    if (r.status === 413) throw new Error('사진 용량이 서버 허용치를 넘었습니다. 용량을 줄여서 다시 올려주세요.');
-    if (r.status === 401) throw new Error('로그인이 만료되었습니다. 다시 로그인해 주세요.');
-    if (r.status === 503) throw new Error('이미지 저장소(R2) 설정이 되어 있지 않습니다. 환경변수를 확인해 주세요.');
-    if (r.status === 504) throw new Error('서버가 시간 안에 응답하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-    const err = (j as { error?: string }).error;
-    // 사용자에게 뜨는 안내문 — 서버가 돌려준 원인 코드(too-large/quota-exceeded)를 말로 풀어준다
-    if (err === 'too-large') throw new Error('사진 한 장은 10MB를 넘을 수 없습니다. 용량을 줄여서 다시 올려주세요.');
-    if (err === 'quota-exceeded') throw new Error('이미지 저장 용량이 가득 찼습니다(월 무료 한도 9GB). 관리자에게 문의해 주세요.');
-    throw new Error(err ?? '업로드하지 못했습니다.');
-  }
-  return (j as { url: string }).url;
-}
-
-async function listFilesViaR2(auth: AuthLike): Promise<{ ref: string; size: number }[]> {
-  const r = await authedFetch(auth, '/api/r2');
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((j as { error?: string }).error ?? '목록을 받지 못했습니다.');
-  return (j as { files: { ref: string; size: number }[] }).files;
-}
-
-async function deleteFileViaR2(auth: AuthLike, ref: string): Promise<void> {
-  const r = await authedFetch(auth, `/api/r2?url=${encodeURIComponent(ref)}`, { method: 'DELETE' });
-  if (!r.ok) {
-    const j = await r.json().catch(() => ({}));
-    throw new Error((j as { error?: string }).error ?? '지우지 못했습니다.');
-  }
+/** Firebase Storage 업로드 실패 코드를 사람이 읽을 수 있는 안내로 바꾼다 — 코드(storage/unauthorized 등)가 그대로 뜨면
+ *  뭘 고쳐야 하는지 알 수 없다 */
+function storageErrMsg(e: unknown): string {
+  const code = String((e as { code?: string })?.code ?? '');
+  if (code === 'storage/unauthorized') return '저장 권한이 없습니다 — 다시 로그인하거나, Firebase 콘솔 → Storage → 규칙에 설치 화면의 Storage 규칙을 붙여넣고 게시했는지 확인해 주세요.';
+  if (code === 'storage/unauthenticated') return '로그인이 만료되었습니다. 다시 로그인해 주세요.';
+  if (code === 'storage/bucket-not-found' || code === 'storage/project-not-found') return 'Firebase Storage가 아직 만들어지지 않았거나 버킷 이름이 다릅니다 — Firebase 콘솔 → Storage에서 [시작하기]를 했는지 확인해 주세요.';
+  if (code === 'storage/quota-exceeded') return '이미지 저장 용량이 가득 찼습니다. 관리자에게 문의해 주세요.';
+  if (code === 'storage/retry-limit-exceeded' || code === 'storage/canceled') return '네트워크가 불안정해 업로드를 마치지 못했습니다. 잠시 후 다시 시도해 주세요.';
+  return e instanceof Error ? e.message : String(e);
 }
 
 export async function createFirebaseBackend(cfg: FirebaseCfg): Promise<Backend> {
@@ -610,20 +561,22 @@ export async function createFirebaseBackend(cfg: FirebaseCfg): Promise<Backend> 
     },
 
     async uploadFile(blob, ext) {
-      if (useR2) return uploadFileViaR2(auth, blob, ext);
       const path = `ohome/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}.${ext}`;
       const r = stMod.ref(storage, path);
       // 경로가 업로드마다 고유하므로 내용이 바뀌지 않는다 — 길게 캐시해 재방문·엣지 캐시 이득을 본다
       // (지정하지 않으면 브라우저가 매번 다시 받아 먼 지역 버킷에서 지연이 그대로 드러남)
-      await stMod.uploadBytes(r, blob, {
-        contentType: blob.type || 'application/octet-stream',
-        cacheControl: 'public, max-age=31536000, immutable',
-      });
-      return await stMod.getDownloadURL(r);
+      try {
+        await stMod.uploadBytes(r, blob, {
+          contentType: blob.type || 'application/octet-stream',
+          cacheControl: 'public, max-age=31536000, immutable',
+        });
+        return await stMod.getDownloadURL(r);
+      } catch (e) {
+        throw new Error(storageErrMsg(e));
+      }
     },
 
     async listFiles() {
-      if (useR2) return listFilesViaR2(auth);
       // 저장하는 주소가 다운로드 URL이므로 목록도 같은 형태로 돌려줘야 대조가 된다
       const res = await stMod.listAll(stMod.ref(storage, 'ohome'));
       return Promise.all(res.items.map(async it => {
@@ -633,78 +586,8 @@ export async function createFirebaseBackend(cfg: FirebaseCfg): Promise<Backend> 
     },
 
     async deleteFile(ref) {
-      if (useR2) return deleteFileViaR2(auth, ref);
       // Firebase SDK는 다운로드 URL로도 참조를 만들 수 있다
       await stMod.deleteObject(stMod.ref(storage, ref));
-    },
-
-    async migrateR2ToFirebase(onProgress) {
-      // 1) R2에 있던 파일 목록 (관리자 전용 /api/r2 GET — 이미 있는 라우트를 그대로 쓴다)
-      const files = await listFilesViaR2(auth);
-      const urlMap = new Map<string, string>();
-      let moved = 0, failed = 0;
-      for (const f of files) {
-        try {
-          const resp = await fetch(f.ref);
-          if (!resp.ok) throw new Error('download-failed');
-          const blob = await resp.blob();
-          const ext = (f.ref.split('.').pop() || 'bin').split('?')[0].replace(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'bin';
-          const path = `ohome/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}.${ext}`;
-          const r = stMod.ref(storage, path);
-          await stMod.uploadBytes(r, blob, {
-            contentType: blob.type || 'application/octet-stream',
-            cacheControl: 'public, max-age=31536000, immutable',
-          });
-          urlMap.set(f.ref, await stMod.getDownloadURL(r));
-          moved++;
-        } catch {
-          failed++;
-        }
-        onProgress?.(moved + failed, files.length);
-      }
-
-      // 2) 글·설정 안에 박혀 있는 옛 R2 주소를 전부 새 주소로 교체 (중첩된 어떤 자리든)
-      const replaceDeep = (val: unknown): { val: unknown; changed: boolean } => {
-        if (typeof val === 'string') {
-          let out = val, changed = false;
-          for (const [oldU, newU] of urlMap) if (out.includes(oldU)) { out = out.split(oldU).join(newU); changed = true; }
-          return { val: out, changed };
-        }
-        if (Array.isArray(val)) {
-          let changed = false;
-          const arr = val.map(v => { const r = replaceDeep(v); if (r.changed) changed = true; return r.val; });
-          return { val: arr, changed };
-        }
-        if (val && typeof val === 'object') {
-          let changed = false;
-          const obj: Record<string, unknown> = {};
-          for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
-            const r = replaceDeep(v); if (r.changed) changed = true; obj[k] = r.val;
-          }
-          return { val: obj, changed };
-        }
-        return { val, changed: false };
-      };
-
-      let updatedDocs = 0;
-      const fixCollection = async (c: ReturnType<typeof collection>) => {
-        const snap = await getDocs(c);
-        for (const d of snap.docs) {
-          const { val, changed } = replaceDeep(d.data());
-          if (changed) { await setDoc(d.ref, val as object); updatedDocs++; }
-        }
-      };
-
-      await fixCollection(collection(db, 'profiles'));   // 회원 프로필 사진 (homeId와 무관하게 최상위)
-      const homeIds = (await getDocs(collection(db, 'homes'))).docs.map(h => h.id);
-      const scopeNames = [...CONTENT_COLLECTIONS, 'settings'];
-      if (homeIds.length) {
-        for (const id of homeIds) for (const name of scopeNames) await fixCollection(collection(db, 'homes', id, name));
-      } else {
-        for (const name of scopeNames) await fixCollection(collection(db, name));
-      }
-
-      return { moved, failed, updatedDocs };
     },
 
     async deleteMember(id) {

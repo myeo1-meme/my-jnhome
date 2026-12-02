@@ -191,7 +191,7 @@ body{margin:0;background:#f2f2f7;color:#111;font-family:-apple-system,'Pretendar
 .hd h1{font-size:19px;letter-spacing:.06em;margin:0 0 6px;font-weight:700}
 .hd .sub{font-size:12.5px;color:#666b74;letter-spacing:.08em}
 .hd .meta{font-size:11px;color:#9a9ea6;margin-top:5px;letter-spacing:.04em}
-.chat{display:flex;flex-direction:column;gap:2px;background:#fff;border-radius:18px;padding:16px 14px}
+.chat{display:flex;flex-direction:column;gap:3px;background:#fff;border-radius:18px;padding:16px 14px}
 .sys{align-self:center;text-align:center;max-width:82%;font-size:11.5px;line-height:1.7;color:#8e8e93;margin:6px 0;white-space:pre-wrap;word-break:break-word}
 .sys.date{margin:16px 0 8px;font-size:11px}
 .sys.date b{font-weight:700;margin-right:4px}
@@ -206,7 +206,7 @@ body{margin:0;background:#f2f2f7;color:#111;font-family:-apple-system,'Pretendar
 .f{width:26px;height:26px;border-radius:50%;overflow:hidden;position:relative;z-index:2;flex-shrink:0;align-self:flex-end;background:#d8d8dc}
 .b:not(.last) .f{visibility:hidden}
 .f img{display:block}
-.bub{position:relative;padding:6px 12px;border-radius:18px;font-size:13px;line-height:1.45;white-space:pre-wrap;word-break:break-word;background:#e9e9eb;color:#000;max-width:100%;min-width:37px}
+.bub{position:relative;padding:7px 12px;border-radius:18px;font-size:13px;line-height:1.45;white-space:pre-wrap;word-break:break-word;background:#e9e9eb;color:#000;max-width:100%;min-width:37px}
 .b.me .bub{background:#0b84ff;color:#fff}
 .bub.short{text-align:center}
 .b.them:not(.last) .bub{border-bottom-left-radius:5px}
@@ -215,16 +215,16 @@ body{margin:0;background:#f2f2f7;color:#111;font-family:-apple-system,'Pretendar
 .b.me:not(.first) .bub{border-top-right-radius:5px}
 /* 말풍선 꼬리(::before/::after)는 없앴다 — 흰 가림판(#fff)이 배경색이 다른 곳에서 하얀 얼룩으로 보였다. 앱 안 역극 화면과 같게 둥근 말풍선만 */
 /* 메신저(양쪽 프로필) — 역극 방과 같은 모양: 흰 말풍선, 이름은 굵게 위, 시각은 아래, 얼굴은 양쪽 다 위쪽 */
-.chat.kakao{background:#eceef3;gap:2px}
+.chat.kakao{background:#eceef3;gap:3px}
 .b.kk{align-items:flex-start;gap:10px;max-width:78%}
 .b.kk.first{margin-top:10px}
 .b.kk .f{width:34px;height:34px;align-self:flex-start;visibility:visible}
-.b.kk:not(.first) .f{visibility:hidden}
+.b.kk:not(.first) .f{visibility:hidden;height:0}
 .b.kk .col{align-items:flex-start}
 .b.kk.me .col{align-items:flex-end}
 .b.kk .n{display:block;font-size:12px;font-weight:700;color:#3d4350;margin:0 4px 4px}
 .b.kk.me .n{text-align:right}
-.b.kk .bub,.b.kk.me .bub{background:#fff;color:#23272f;padding:6px 14px;font-size:14px;line-height:1.45;border-radius:18px;box-shadow:0 1px 4px rgba(20,24,40,.10),0 0 0 1px rgba(20,24,40,.04);text-align:left}
+.b.kk .bub,.b.kk.me .bub{background:#fff;color:#23272f;padding:7px 14px;font-size:14px;line-height:1.45;border-radius:18px;box-shadow:0 1px 4px rgba(20,24,40,.10),0 0 0 1px rgba(20,24,40,.04);text-align:left}
 .b.kk.them .bub{border-radius:18px 18px 18px 5px}
 .b.kk.me .bub{border-radius:18px 18px 5px 18px}
 .b.kk.them:not(.first) .bub{border-top-left-radius:5px}
