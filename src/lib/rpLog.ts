@@ -194,12 +194,7 @@ body{margin:0;background:#f2f2f7;color:#111;font-family:-apple-system,'Pretendar
 .b.them:not(.first) .bub{border-top-left-radius:5px}
 .b.me:not(.last) .bub{border-bottom-right-radius:5px}
 .b.me:not(.first) .bub{border-top-right-radius:5px}
-.b.last .bub::before{content:"";position:absolute;bottom:0;width:20px;height:20px;z-index:0}
-.b.them.last .bub::before{left:-7px;background:#e9e9eb;border-bottom-right-radius:15px}
-.b.me.last .bub::before{right:-8px;background:#0b84ff;border-bottom-left-radius:15px}
-.b.last .bub::after{content:"";position:absolute;bottom:0;width:10px;height:20px;background:#fff;z-index:1}
-.b.them.last .bub::after{left:-10px;border-bottom-right-radius:10px}
-.b.me.last .bub::after{right:-10px;border-bottom-left-radius:10px}
+/* 말풍선 꼬리(::before/::after)는 없앴다 — 흰 가림판(#fff)이 배경색이 다른 곳에서 하얀 얼룩으로 보였다. 앱 안 역극 화면과 같게 둥근 말풍선만 */
 .m{align-self:flex-start;max-width:82%;margin:10px 0;padding:9px 14px 10px;border-left:3px solid var(--c);background:rgba(var(--rgb),.08);border-radius:0 10px 10px 0}
 .m.me{align-self:flex-end;border-left:none;border-right:3px solid var(--c);border-radius:10px 0 0 10px}
 .m .who{font-size:12px;font-weight:700;color:var(--c);letter-spacing:.05em;margin-bottom:3px;display:flex;align-items:center;gap:8px}
