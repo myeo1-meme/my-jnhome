@@ -299,7 +299,7 @@ export default function RpPage() {
   // 방 개설 모달
   const [newOpen, setNewOpen] = useState(false);
   const [nTitle, setNTitle] = useState('');
-  const [nStyle, setNStyle] = useState<'script' | 'imsg'>('script');   // 표시 방식 — 기본 / 메신저(아이폰 문자)
+  const [nStyle, setNStyle] = useState<'script' | 'imsg' | 'kakao'>('script');   // 표시 방식 — 기본 / 메신저(아이폰 문자) / 메신저(양쪽 프로필, v2.2)
   const [renameText, setRenameText] = useState<string | null>(null);   // 역극명 바꾸기 창 (커플홈 사용자 요청) — null이면 닫힘
   const [nRel, setNRel] = useState('none');
   const [nAu, setNAu] = useState('base');   // 고른 자관의 AU (v2.0 사용자 요청)
@@ -324,7 +324,7 @@ export default function RpPage() {
       auId: nRel !== 'none' && nAu !== 'base' ? nAu : undefined,
       memberIds: members, status: 'ongoing', isPublic: false,
       createdBy: user.id, created: new Date().toISOString(), lastRead: {}, messages: [],
-      ...(nStyle === 'imsg' ? { style: 'imsg' as const } : {}),   // 메신저 모양 (커플홈) — 기본이면 남기지 않는다
+      ...(nStyle !== 'script' ? { style: nStyle as 'imsg' | 'kakao' } : {}),   // 메신저 모양 (커플홈) — 기본이면 남기지 않는다
     };
     setRooms([room, ...rooms]);
     setSelId(room.id);
@@ -334,6 +334,10 @@ export default function RpPage() {
 
   const canManage = sel && user && (sel.createdBy === user.id || isAdmin);
   const imsg = sel?.style === 'imsg';   // 메신저(아이폰 문자) 모양 (커플홈 사용자 요청)
+  // 메신저(양쪽 프로필) 모양 (v2.2 사용자 요청) — 말풍선은 아이폰 문자 모양을 빌리되, 배경은
+  // 패널 배경(디자인 탭에서 정한 사이트 배경)을 그대로 따르고, 양쪽 다 이름·사진이 보인다
+  const kakao = sel?.style === 'kakao';
+  const bubbleMode = imsg || kakao;
   const [endAsk, setEndAsk] = useState(false); // 완결 확인 — 삭제가 아니므로 전용 모달
 
   // 연결이 해제된(삭제된) 캐릭터 — 발화가 남아 있으면 다른 캐릭터로 재연동 (v1.9)
@@ -550,7 +554,7 @@ export default function RpPage() {
 
               {/* 메시지 영역을 감싸는 틀 — 「입력 중」 줄을 이 안에 겹쳐 띄워 영역 높이가 안 바뀌게 (스크롤 덜컹 방지) */}
               <div className="rp-msgs-wrap">
-              <div className={`rp-msgs${imsg ? ' imsg' : ''}`} ref={msgsRef} onScroll={onMsgsScroll}>
+              <div className={`rp-msgs${imsg ? ' imsg' : ''}${kakao ? ' kakao' : ''}`} ref={msgsRef} onScroll={onMsgsScroll}>
                 {/* 잘라 둔 이전 대화 더보기 (커플홈) — SHOW ALL은 머리줄의 관리 버튼 자리에 (사용자 확정) */}
                 {hiddenCount > 0 && (
                   <div className="rp-topbtns">
@@ -570,7 +574,7 @@ export default function RpPage() {
                     // 「2008.07.03」처럼 날짜로 시작하는 지문은 날짜 줄로 (사용자 요청 — 시각은 손으로 적는다).
                     // 「일반 RP」 토글을 켜고 보낸 지문도 똑같이 — 예전엔 그것만 대본 모양 지문으로 그려져 날짜 줄이
                     // 두 가지 스타일로 보였다 (커플홈 사용자 제보: "지문 스타일이 달라졌는데 … 하나로 통일해줘"). 로그 HTML과 같은 규칙
-                    if (imsg) {
+                    if (bubbleMode) {
                       const dm = m.text.trim().match(/^(\d{4}\s?[.\-/]\s?\d{1,2}\s?[.\-/]\s?\d{1,2}\.?)([\s\S]*)$/);
                       return (
                         <div key={m.id} className={`im-sys${dm ? ' im-date' : ''}`}>
@@ -596,11 +600,11 @@ export default function RpPage() {
                   // 메신저 방의 이름 — 말하는 캐릭터가 바뀔 때만 (사용자 확정): 같은 캐릭터가 이어 말하면 생략,
                   // 상대 글 바로 다음에 내가 일반 RP를 쓰는 식으로 바뀌면 적는다. 기본 방은 늘 적는다
                   const prevMsg = arr[mi - 1];
-                  const nameNeeded = !imsg || !prevMsg || prevMsg.kind !== 'char' || prevMsg.charId !== m.charId;
+                  const nameNeeded = !bubbleMode || !prevMsg || prevMsg.kind !== 'char' || prevMsg.charId !== m.charId;
                   // 얼굴은 같은 캐릭터가 이어 말한 묶음의 **맨 끝**에 하나만 (아이폰 문자처럼) — 문자·일반 RP가 섞여도 한 번
                   const nextMsg = arr[mi + 1];
                   const runEnd = !nextMsg || nextMsg.kind !== 'char' || nextMsg.charId !== m.charId;
-                  if (imsg && !m.rp) {
+                  if (bubbleMode && !m.rp) {
                     /* 아이폰 문자(iMessage) 모양 (커플홈 사용자 요청) — 내 쪽은 파란 말풍선, 상대는 회색.
                        같은 캐릭터가 이어 말하면 묶어서 꼬리·얼굴은 묶음의 마지막에만, 30분 넘게 비면 가운데 시각 */
                     const GAP = 30 * 60 * 1000;
@@ -612,11 +616,12 @@ export default function RpPage() {
                     return (
                       <React.Fragment key={m.id}>
                         {/* 시각 줄은 두지 않는다 (사용자 확정 — 만들어진 역극이라 실제 시간은 의미가 없다). 묶음만 가른다 */}
-                        <div className={`im-msg ${rightSide ? 'me' : 'them'}${first ? ' first' : ''}${last ? ' last' : ''}`}
+                        <div className={`im-msg ${rightSide ? 'me' : 'them'}${first ? ' first' : ''}${last ? ' last' : ''}${kakao ? ' kakao' : ''}`}
                           style={{ ['--cc' as string]: hexRgb(ch?.color) }}>
-                          {!rightSide && <span className="im-face">{runEnd && <Face ch={ch} className="f" crop={ch && relFaceCrop(rel, sel?.auId, ch)} />}</span>}
+                          {/* 메신저(아이폰 문자)는 양쪽 다 사진·이름 없이(사용자 요청) — 메신저(양쪽 프로필)는 양쪽 다 보인다 */}
+                          {(kakao || !rightSide) && <span className="im-face">{runEnd && <Face ch={ch} className="f" crop={ch && relFaceCrop(rel, sel?.auId, ch)} />}</span>}
                           <div className="im-col">
-                            {!rightSide && nameNeeded && <div className="im-who">{name}</div>}
+                            {(kakao || !rightSide) && nameNeeded && <div className="im-who">{name}</div>}
                             {/* 사진은 아이폰 문자처럼 말풍선 없이 둥근 사진만 (사용자 확정) — 글이 같이 있으면 그 아래 글 말풍선 */}
                             {m.imgId && (
                               <div className="im-pic" onClick={() => setLbImg(m.imgId!)}><BlobImg fileRef={m.imgId} ph="" label="" /></div>
@@ -626,6 +631,9 @@ export default function RpPage() {
                               <div className={`im-bub${m.text.trim().length <= 3 ? ' short' : ''}`}>{m.text}</div>
                             )}
                           </div>
+                          {/* 카톡형(양쪽 프로필)에서만 말풍선 옆에 작게 시각 표시 (사용자 요청) — 메신저(아이폰 문자)는
+                              시각을 안 둔다는 기존 결정을 그대로 둔다 */}
+                          {kakao && last && <span className="im-time">{fmtHM(m.date)}</span>}
                           {acts}
                         </div>
                       </React.Fragment>
@@ -635,7 +643,7 @@ export default function RpPage() {
                     <div key={m.id} className={`msg ${rightSide ? 'me' : ''}`} style={{ ['--cc' as string]: hexRgb(ch?.color) }}>
                       {/* 메신저 방의 일반 RP: 내 글은 얼굴 없이(내 말풍선처럼 오른쪽 끝 맞춤), 상대 글은 묶음 끝에만 얼굴 —
                           이어지는 글은 빈자리만 두어 말풍선 출발선이 문자 말풍선과 같게 (사용자 확정) */}
-                      {!imsg
+                      {!bubbleMode
                         ? <Face ch={ch} className="face" crop={ch && relFaceCrop(rel, sel?.auId, ch)} />
                         : !rightSide && (runEnd ? <Face ch={ch} className="face" crop={ch && relFaceCrop(rel, sel?.auId, ch)} /> : <span className="face spacer" />)}
                       <div>
@@ -646,7 +654,7 @@ export default function RpPage() {
                           {m.text}
                         </div>
                         {/* 메신저 방에서는 시각을 안 적는다 (사용자 확정) — 일반 RP 글도 마찬가지 */}
-                        {!imsg && <div style={{ fontSize: 9, color: 'var(--faint)', marginTop: 3 }}>{fmtHM(m.date)}</div>}
+                        {!bubbleMode && <div style={{ fontSize: 9, color: 'var(--faint)', marginTop: 3 }}>{fmtHM(m.date)}</div>}
                       </div>
                       {acts}
                     </div>
@@ -808,6 +816,7 @@ export default function RpPage() {
             <div className="mini-seg">
               <button className={nStyle === 'script' ? 'on' : ''} onClick={() => setNStyle('script')}>기본</button>
               <button className={nStyle === 'imsg' ? 'on' : ''} onClick={() => setNStyle('imsg')}>메신저 (아이폰 문자)</button>
+              <button className={nStyle === 'kakao' ? 'on' : ''} onClick={() => setNStyle('kakao')}>메신저 (양쪽 프로필)</button>
             </div>
           </div>
           <div>

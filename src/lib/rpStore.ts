@@ -33,8 +33,10 @@ export interface RpRoom {
   createdBy: string;
   created: string;
   lastRead: Record<string, string>; // 회원별 마지막 확인 시각 — N 뱃지
-  /** 표시 방식 (커플홈 사용자 요청) — 'imsg'면 아이폰 문자(iMessage) 모양. 없으면 기본(대본형) */
-  style?: 'script' | 'imsg';
+  /** 표시 방식 (커플홈 사용자 요청) — 'imsg'면 아이폰 문자(iMessage) 모양(양쪽 다 이름·사진 없음),
+   *  'kakao'면 말풍선 모양은 같지만 양쪽 다 이름·사진이 보이고 배경은 사이트 배경을 따르는
+   *  메신저 모양(v2.2 사용자 요청). 없으면 기본(대본형) */
+  style?: 'script' | 'imsg' | 'kakao';
   messages: RpMessage[];
 }
 
