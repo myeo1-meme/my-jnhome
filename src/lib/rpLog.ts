@@ -158,13 +158,20 @@ function imsgRows(msgs: RpMessage[], chars: Character[], opts: RpLogOpts): strin
     const nameNeeded = !prev || prev.kind !== 'char' || prev.charId !== m.charId;
     const short = m.text.trim().length > 0 && m.text.trim().length <= 3;
     const kk = !!opts.kakao;
+    // 아이폰 문자 모양(양쪽 프로필이 아닌 메신저)은 사진·이름 없이 (사용자 요청). 게시판용(neutralSides)은 보는 사람이 좌우를
+    // 정하므로 누가 말했는지 이름이 필요해 예전 그대로 둔다
+    const iph = !kk && !opts.neutralSides;
     const side = opts.neutralSides ? '' : (me ? ' me' : ' them');
     // 얼굴은 사진 옵션을 켰을 때만 — 양쪽 다, 같은 캐릭터 묶음의 끝에 하나 (중간은 CSS가 자리만 두고 숨긴다).
     // 사용자 확정: 전체보기·로그에서는 서로의 프로필 사진이 다 보여야 한다 (내 쪽은 말풍선 오른쪽에)
     const f = opts.faces?.[m.charId ?? ''];
-    const face = opts.faces ? `<span class="f">${f ? `<img src="${esc(f.url)}" style="${esc(f.style)}" alt="">` : ''}</span>` : '';
-    const nm = (kk || (nameNeeded && (opts.neutralSides || !me))) ? `<div class="n">${esc(nameOf(chars, m.charId))}</div>` : '';
-    const tm = kk ? `<div class="t">${ampm(m.date)}</div>` : '';
+    // 양쪽 프로필 모양: 같은 캐릭터가 이어 말하면 얼굴·이름은 묶음 첫 말풍선에만(나머지는 빈 자리), 시각은 「시각 표시」를 켰을 때 묶음 맨 끝에 한 번
+    const face = opts.faces && !iph
+      ? (kk && !first ? '<span class="f"></span>' : `<span class="f">${f ? `<img src="${esc(f.url)}" style="${esc(f.style)}" alt="">` : ''}</span>`)
+      : '';
+    const nm = iph ? '' : kk ? (first ? `<div class="n">${esc(nameOf(chars, m.charId))}</div>` : '')
+      : (nameNeeded && (opts.neutralSides || !me) ? `<div class="n">${esc(nameOf(chars, m.charId))}</div>` : '');
+    const tm = kk && opts.time && last ? `<div class="t">${ampm(m.date)}</div>` : '';
     rows.push(`<div class="b${side}${kk ? ' kk' : ''}${first ? ' first' : ''}${last ? ' last' : ''}" data-c="${esc(m.charId ?? '')}" data-i="${i}">${face}<div class="col">${nm}<div class="bub${short ? ' short' : ''}">${esc(txt)}</div>${tm}</div></div>`);
   });
   return rows;
@@ -199,7 +206,7 @@ body{margin:0;background:#f2f2f7;color:#111;font-family:-apple-system,'Pretendar
 .f{width:26px;height:26px;border-radius:50%;overflow:hidden;position:relative;z-index:2;flex-shrink:0;align-self:flex-end;background:#d8d8dc}
 .b:not(.last) .f{visibility:hidden}
 .f img{display:block}
-.bub{position:relative;padding:7px 12px;border-radius:18px;font-size:13px;line-height:1.45;white-space:pre-wrap;word-break:break-word;background:#e9e9eb;color:#000;max-width:100%;min-width:37px}
+.bub{position:relative;padding:6px 12px;border-radius:18px;font-size:13px;line-height:1.45;white-space:pre-wrap;word-break:break-word;background:#e9e9eb;color:#000;max-width:100%;min-width:37px}
 .b.me .bub{background:#0b84ff;color:#fff}
 .bub.short{text-align:center}
 .b.them:not(.last) .bub{border-bottom-left-radius:5px}
@@ -208,19 +215,21 @@ body{margin:0;background:#f2f2f7;color:#111;font-family:-apple-system,'Pretendar
 .b.me:not(.first) .bub{border-top-right-radius:5px}
 /* 말풍선 꼬리(::before/::after)는 없앴다 — 흰 가림판(#fff)이 배경색이 다른 곳에서 하얀 얼룩으로 보였다. 앱 안 역극 화면과 같게 둥근 말풍선만 */
 /* 메신저(양쪽 프로필) — 역극 방과 같은 모양: 흰 말풍선, 이름은 굵게 위, 시각은 아래, 얼굴은 양쪽 다 위쪽 */
-.chat.kakao{background:#eceef3;gap:14px}
+.chat.kakao{background:#eceef3;gap:2px}
 .b.kk{align-items:flex-start;gap:10px;max-width:78%}
-.b.kk.first{margin-top:0}
-.b.kk:not(.last) .f{visibility:visible}
-.b.kk .f{width:34px;height:34px;align-self:flex-start}
+.b.kk.first{margin-top:10px}
+.b.kk .f{width:34px;height:34px;align-self:flex-start;visibility:visible}
+.b.kk:not(.first) .f{visibility:hidden}
 .b.kk .col{align-items:flex-start}
 .b.kk.me .col{align-items:flex-end}
-.b.kk .n{display:block;font-size:12px;font-weight:700;color:#3d4350;margin:3px 4px 6px}
+.b.kk .n{display:block;font-size:12px;font-weight:700;color:#3d4350;margin:0 4px 4px}
 .b.kk.me .n{text-align:right}
-.b.kk .bub,.b.kk.me .bub{background:#fff;color:#23272f;padding:11px 16px;font-size:14px;line-height:1.5;border-radius:18px;box-shadow:0 1px 4px rgba(20,24,40,.10),0 0 0 1px rgba(20,24,40,.04);text-align:left}
+.b.kk .bub,.b.kk.me .bub{background:#fff;color:#23272f;padding:6px 14px;font-size:14px;line-height:1.45;border-radius:18px;box-shadow:0 1px 4px rgba(20,24,40,.10),0 0 0 1px rgba(20,24,40,.04);text-align:left}
 .b.kk.them .bub{border-radius:18px 18px 18px 5px}
 .b.kk.me .bub{border-radius:18px 18px 5px 18px}
-.b.kk .t{font-size:11px;font-weight:600;color:#767c88;margin:6px 4px 0}
+.b.kk.them:not(.first) .bub{border-top-left-radius:5px}
+.b.kk.me:not(.first) .bub{border-top-right-radius:5px}
+.b.kk .t{font-size:9.5px;font-weight:500;color:#9aa0aa;margin:3px 4px 0}
 .m{align-self:flex-start;max-width:82%;margin:10px 0;padding:9px 14px 10px;border-left:3px solid var(--c);background:rgba(var(--rgb),.08);border-radius:0 10px 10px 0}
 .m.me{align-self:flex-end;border-left:none;border-right:3px solid var(--c);border-radius:10px 0 0 10px}
 .m .who{font-size:12px;font-weight:700;color:var(--c);letter-spacing:.05em;margin-bottom:3px;display:flex;align-items:center;gap:8px}
