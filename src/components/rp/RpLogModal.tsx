@@ -61,7 +61,9 @@ export function RpLogModal({ room, msgs, chars, sub, isAdmin, rightIds, faceInfo
 }) {
   const [time, setTime] = useState(false);
   // HTML 모양 — 메신저 방은 메신저 모양이 기본 (커플홈 사용자 요청: 저장해도 메신저 느낌이 나게)
-  const [style, setStyle] = useState<'script' | 'imsg'>(room.style === 'imsg' ? 'imsg' : 'script');
+  const [style, setStyle] = useState<'script' | 'imsg'>(room.style === 'imsg' || room.style === 'kakao' ? 'imsg' : 'script');
+  // 메신저(양쪽 프로필) 방이면 메신저 모양도 그 방 모양 그대로 (흰 말풍선 · 이름 · 시각 · 양쪽 얼굴)
+  const kakao = room.style === 'kakao';
   /* 프로필 사진 (커플홈 사용자 요청) — 켜면 말한 캐릭터의 얼굴 주소를 홈 저장소에서 그대로 가져와 적는다 */
   const [withFaces, setWithFaces] = useState(false);
   const [faces, setFaces] = useState<Faces | null>(null);
@@ -76,7 +78,7 @@ export function RpLogModal({ room, msgs, chars, sub, isAdmin, rightIds, faceInfo
   const text = useMemo(() => rpLogText({ title: room.title, sub }, msgs, chars, { time }),
     [room.title, sub, msgs, chars, time]);
   const faceOpt = withFaces && faces ? faces : undefined;   // 메신저·대본 모두 (사용자 요청: "대본 형식으로 선택해도 프로필 사진이")
-  const html = () => rpLogHtml({ title: room.title, sub }, msgs, chars, { time, style, rightIds, faces: faceOpt });
+  const html = () => rpLogHtml({ title: room.title, sub }, msgs, chars, { time, style, rightIds, faces: faceOpt, kakao: style === 'imsg' && kakao });
 
   // 파일은 방 제목으로. txt 앞의 BOM은 오래된 편집기에서도 한글이 깨지지 않게 하려는 것
   const saveTxt = () => downloadText(logFileName(room.title, 'txt'), `﻿${text}`, 'text/plain');
