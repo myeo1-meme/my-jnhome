@@ -25,6 +25,8 @@ export interface RpLogOpts {
   neutralSides?: boolean;
   /** 머리의 기간·대화 수 줄을 빼고 이름과 내용만 (커플홈 사용자 요청 — 디스코드 가져오기: "시간 같은 건 안 남겼으면") */
   noMeta?: boolean;
+  /** 메신저(양쪽 프로필) 방 모양 — 흰 말풍선 · 말풍선마다 이름(굵게)·시각(오후 3:16) · 양쪽 다 얼굴 (style 'imsg'일 때만) */
+  kakao?: boolean;
 }
 
 /** 역극 모양 로그의 원본 발화 (커플홈 사용자 요청 — "등록한 다음에 편집모드를 켜서 내용도 수정").
@@ -54,6 +56,13 @@ const ymd = (iso: string) => {
 const hm = (iso: string) => {
   const d = new Date(iso);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+/** 「오후 3:16」 — 메신저(양쪽 프로필) 모양의 말풍선 아래 시각 */
+const ampm = (iso: string) => {
+  const d = new Date(iso);
+  const h = d.getHours();
+  return `${h < 12 ? '오전' : '오후'} ${h % 12 === 0 ? 12 : h % 12}:${pad(d.getMinutes())}`;
 };
 
 /** 첫 발화 ~ 마지막 발화 날짜 (같은 날이면 하나만) */
@@ -134,7 +143,8 @@ function imsgRows(msgs: RpMessage[], chars: Character[], opts: RpLogOpts): strin
       rows.push(`<div class="sys${dm ? ' date' : ''}" data-i="${i}">${dm ? `<b>${esc(dm[1])}</b>${esc(dm[2])}` : esc(txt)}</div>`);
       return;
     }
-    const me = right.has(m.charId ?? '');
+    // 좌우는 역극 방과 같은 순서로: 이 글만 따로 정한 쪽(m.side) → 아니면 캐릭터 기본(rightIds — 방에서 rpSide까지 반영해 넘긴다)
+    const me = m.side ? m.side === 'r' : right.has(m.charId ?? '');
     if (m.rp) {
       const c = chars.find(x => x.id === m.charId);
       const hex = safeHex(c?.color);
@@ -147,13 +157,15 @@ function imsgRows(msgs: RpMessage[], chars: Character[], opts: RpLogOpts): strin
     const last = !next || next.kind !== 'char' || next.charId !== m.charId || !!next.rp || Date.parse(next.date) - Date.parse(m.date) > GAP;
     const nameNeeded = !prev || prev.kind !== 'char' || prev.charId !== m.charId;
     const short = m.text.trim().length > 0 && m.text.trim().length <= 3;
+    const kk = !!opts.kakao;
     const side = opts.neutralSides ? '' : (me ? ' me' : ' them');
     // 얼굴은 사진 옵션을 켰을 때만 — 양쪽 다, 같은 캐릭터 묶음의 끝에 하나 (중간은 CSS가 자리만 두고 숨긴다).
     // 사용자 확정: 전체보기·로그에서는 서로의 프로필 사진이 다 보여야 한다 (내 쪽은 말풍선 오른쪽에)
     const f = opts.faces?.[m.charId ?? ''];
     const face = opts.faces ? `<span class="f">${f ? `<img src="${esc(f.url)}" style="${esc(f.style)}" alt="">` : ''}</span>` : '';
-    const nm = nameNeeded && (opts.neutralSides || !me) ? `<div class="n">${esc(nameOf(chars, m.charId))}</div>` : '';
-    rows.push(`<div class="b${side}${first ? ' first' : ''}${last ? ' last' : ''}" data-c="${esc(m.charId ?? '')}" data-i="${i}">${face}<div class="col">${nm}<div class="bub${short ? ' short' : ''}">${esc(txt)}</div></div></div>`);
+    const nm = (kk || (nameNeeded && (opts.neutralSides || !me))) ? `<div class="n">${esc(nameOf(chars, m.charId))}</div>` : '';
+    const tm = kk ? `<div class="t">${ampm(m.date)}</div>` : '';
+    rows.push(`<div class="b${side}${kk ? ' kk' : ''}${first ? ' first' : ''}${last ? ' last' : ''}" data-c="${esc(m.charId ?? '')}" data-i="${i}">${face}<div class="col">${nm}<div class="bub${short ? ' short' : ''}">${esc(txt)}</div>${tm}</div></div>`);
   });
   return rows;
 }
@@ -195,6 +207,20 @@ body{margin:0;background:#f2f2f7;color:#111;font-family:-apple-system,'Pretendar
 .b.me:not(.last) .bub{border-bottom-right-radius:5px}
 .b.me:not(.first) .bub{border-top-right-radius:5px}
 /* 말풍선 꼬리(::before/::after)는 없앴다 — 흰 가림판(#fff)이 배경색이 다른 곳에서 하얀 얼룩으로 보였다. 앱 안 역극 화면과 같게 둥근 말풍선만 */
+/* 메신저(양쪽 프로필) — 역극 방과 같은 모양: 흰 말풍선, 이름은 굵게 위, 시각은 아래, 얼굴은 양쪽 다 위쪽 */
+.chat.kakao{background:#eceef3;gap:14px}
+.b.kk{align-items:flex-start;gap:10px;max-width:78%}
+.b.kk.first{margin-top:0}
+.b.kk:not(.last) .f{visibility:visible}
+.b.kk .f{width:34px;height:34px;align-self:flex-start}
+.b.kk .col{align-items:flex-start}
+.b.kk.me .col{align-items:flex-end}
+.b.kk .n{display:block;font-size:12px;font-weight:700;color:#3d4350;margin:3px 4px 6px}
+.b.kk.me .n{text-align:right}
+.b.kk .bub,.b.kk.me .bub{background:#fff;color:#23272f;padding:11px 16px;font-size:14px;line-height:1.5;border-radius:18px;box-shadow:0 1px 4px rgba(20,24,40,.10),0 0 0 1px rgba(20,24,40,.04);text-align:left}
+.b.kk.them .bub{border-radius:18px 18px 18px 5px}
+.b.kk.me .bub{border-radius:18px 18px 5px 18px}
+.b.kk .t{font-size:11px;font-weight:600;color:#767c88;margin:6px 4px 0}
 .m{align-self:flex-start;max-width:82%;margin:10px 0;padding:9px 14px 10px;border-left:3px solid var(--c);background:rgba(var(--rgb),.08);border-radius:0 10px 10px 0}
 .m.me{align-self:flex-end;border-left:none;border-right:3px solid var(--c);border-radius:10px 0 0 10px}
 .m .who{font-size:12px;font-weight:700;color:var(--c);letter-spacing:.05em;margin-bottom:3px;display:flex;align-items:center;gap:8px}
@@ -220,7 +246,7 @@ export function rpLogHtml(info: RpLogInfo, msgs: RpMessage[], chars: Character[]
 <body>
 <div class="log">
 ${hdIn ? `<div class="hd">${hdIn}</div>` : ''}
-<div class="chat">
+<div class="chat${opts.kakao ? ' kakao' : ''}">
 ${imsgRows(msgs, chars, opts).join('\n')}
 </div>
 </div>
