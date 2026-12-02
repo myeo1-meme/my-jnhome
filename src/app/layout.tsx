@@ -127,8 +127,9 @@ if(navigator.userAgent.indexOf('Whale/')>-1){document.documentElement.style.colo
           </AuthProvider>
         </ThemeProvider>
         </ServerBoot>
-        <script type="text/javascript">
-// <![CDATA[
+                <script
+          type="text/javascript"
+          dangerouslySetInnerHTML={{ __html: `
 var colour="random"; // in addition to "random" can be set to any valid colour eg "#f0f" or "red"
 var sparkles=50;
 
@@ -320,8 +321,9 @@ function newColour() {
   var g = Math.floor(254 + Math.random() * 2);  // 254 ~ 255
   var b = Math.floor(210 + Math.random() * 46); // 210 ~ 255
   return ("rgb(" + r + ", " + g + ", " + b + ")");
-}// ]]>
-</script>
+}
+          ` }}
+        />
       </body>
     </html>
   );
