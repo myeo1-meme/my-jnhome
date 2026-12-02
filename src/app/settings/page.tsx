@@ -1781,8 +1781,18 @@ function DataPane() {
   const [unsynced, setUnsynced] = useState<string[]>([]);
   useEffect(() => { setUnsynced(unsyncedSettingKeys()); }, []);
 
-  // 이미지 저장 용량 확인 (v2.1 사용자 요청) — 지금 저장소에 사진이 몇 GB 쌓여 있는지 관리자 화면에서 바로 본다.
+  // 이미지 저장 용량 확인 (v2.1~v2.2 사용자 요청) — 지금 저장소에 사진이 몇 GB·몇 장 쌓여 있는지
+  // 관리자 화면에서 바로 본다. R2 쓰다가 다시 Firebase Storage로 돌아왔으므로, Blaze 요금제의
+  // 실제 무료 한도(저장 5GB)에 맞춰 막대·퍼센트까지 보여 주고, 막대로는 못 보여 주는 일일 한도
+  // (업로드/다운로드 작업 횟수, 다운로드 트래픽)는 숫자 설명으로 같이 적어 둔다.
+  // 숫자 출처: firebase.google.com/pricing — Cloud Storage(Blaze) 무료 한도, 2026년 12월 기준.
+  // 한도 자체가 바뀌면(파이어베이스가 공지) 아래 4개 상수만 고치면 된다.
+  const FB_STORAGE_FREE_GB = 5;                 // 저장 용량 — 넘는 순간부터만 과금(GB당 $0.10)
+  const FB_STORAGE_FREE_DOWNLOAD_GB_MONTH = 100; // 다운로드(트래픽) — 월 기준 무료 한도
+  const FB_STORAGE_FREE_UPLOAD_OPS_MONTH = 5000;   // 업로드 작업 횟수 — 월 기준 무료 한도
+  const FB_STORAGE_FREE_DOWNLOAD_OPS_MONTH = 50000; // 다운로드 작업 횟수 — 월 기준 무료 한도
   const [usageBytes, setUsageBytes] = useState<number | null>(null);
+  const [usageCount, setUsageCount] = useState<number | null>(null);
   const [usageBusy, setUsageBusy] = useState(false);
   const scanUsage = async () => {
     const be = backend();
@@ -1791,6 +1801,7 @@ function DataPane() {
     try {
       const rows = await be.listFiles();
       setUsageBytes(rows.reduce((s, f) => s + (f.size || 0), 0));
+      setUsageCount(rows.length);
     } catch (e) {
       toast(e instanceof Error && e.message ? e.message : '용량을 읽지 못했습니다');
     }
@@ -1963,21 +1974,43 @@ function DataPane() {
       <h3>데이터 백업</h3>
       <div className="d">글·캐릭터·자관·역극 등 모든 데이터(JSON)와 이미지 전부를 zip 하나로 — 다른 브라우저/PC 이전용</div>
 
-      {/* 이미지 저장 용량 (v2.1 사용자 요청) — 지금 몇 GB를 쓰고 있는지 관리자 화면에서 바로 확인 */}
-      {serverOn && (
-        <div className="set-row" style={{ flexWrap: 'wrap' }}>
-          <div className="l">
-            <b>이미지 저장 용량</b>
-            <small>
-              {usageBytes === null
-                ? '아직 확인하지 않았습니다'
-                : `${(usageBytes / 1073741824).toFixed(2)}GB 사용 중`}
-            </small>
+      {/* 이미지 저장 용량 (v2.1~v2.2 사용자 요청) — Firebase Storage(Blaze) 무료 한도 기준으로
+          저장 용량은 막대·퍼센트까지, 그 외 일일/월 한도는 숫자로 같이 보여 준다 */}
+      {serverOn && (() => {
+        const usedGB = usageBytes === null ? null : usageBytes / 1073741824;
+        const pct = usedGB === null ? null : Math.min(100, (usedGB / FB_STORAGE_FREE_GB) * 100);
+        return (
+          <div className="set-row" style={{ flexWrap: 'wrap' }}>
+            <div className="l">
+              <b>이미지 저장 용량</b>
+              <small>
+                {usedGB === null
+                  ? '아직 확인하지 않았습니다'
+                  : `${usedGB.toFixed(2)}GB / ${FB_STORAGE_FREE_GB}GB 무료 한도 중 (${pct!.toFixed(1)}%)`
+                    + (usageCount !== null ? ` · 파일 ${usageCount.toLocaleString()}개` : '')}
+              </small>
+              {usedGB !== null && (
+                <div style={{ marginTop: 8, height: 7, borderRadius: 4, background: 'var(--line)', overflow: 'hidden', maxWidth: 260 }}>
+                  <div style={{
+                    height: '100%', borderRadius: 4,
+                    width: `${pct}%`,
+                    background: pct! > 90 ? '#d64550' : 'var(--accent)',
+                    transition: 'width .3s',
+                  }} />
+                </div>
+              )}
+              {/* 저장 용량 말고도 매달 리셋되는 한도가 더 있다 — 막대로는 못 보여 주니 숫자로 */}
+              <small style={{ display: 'block', marginTop: 6, color: 'var(--faint)' }}>
+                그 외 매달 리셋되는 무료 한도 — 방문자가 사진을 보는 다운로드 트래픽 {FB_STORAGE_FREE_DOWNLOAD_GB_MONTH}GB,
+                업로드 작업 {FB_STORAGE_FREE_UPLOAD_OPS_MONTH.toLocaleString()}회, 다운로드 작업 {FB_STORAGE_FREE_DOWNLOAD_OPS_MONTH.toLocaleString()}회
+                (이 두 가지는 여기서 집계할 수 없어 파이어베이스 콘솔에서만 확인됩니다)
+              </small>
+            </div>
+            <button className="btn btn-ghost" style={{ padding: '9px 18px', opacity: usageBusy ? 0.5 : 1 }}
+              disabled={usageBusy} onClick={scanUsage}>{usageBusy ? '확인하는 중…' : '용량 확인'}</button>
           </div>
-          <button className="btn btn-ghost" style={{ padding: '9px 18px', opacity: usageBusy ? 0.5 : 1 }}
-            disabled={usageBusy} onClick={scanUsage}>{usageBusy ? '확인하는 중…' : '용량 확인'}</button>
-        </div>
-      )}
+        );
+      })()}
 
       {/* 로컬로 먼저 꾸민 뒤 서버를 붙인 경우에만 — 서버에 없는 설정이 남아 있을 때만 나타난다 (v2.0) */}
       {serverOn && unsynced.length > 0 && (
