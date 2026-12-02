@@ -50,6 +50,12 @@ const fmtHM = (iso: string) => {
   const d = new Date(iso);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
+/** 메신저(양쪽 프로필)의 시각 — 「오전 3:22」 */
+const fmtAmPm = (iso: string) => {
+  const d = new Date(iso);
+  const h = d.getHours();
+  return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
 
 import { useMembers, adminIdsOf } from '@/lib/members';
 import { pushNotif } from '@/lib/notifStore';
@@ -619,9 +625,9 @@ export default function RpPage() {
                         <div className={`im-msg ${rightSide ? 'me' : 'them'}${first ? ' first' : ''}${last ? ' last' : ''}${kakao ? ' kakao' : ''}`}
                           style={{ ['--cc' as string]: hexRgb(ch?.color) }}>
                           {/* 메신저(아이폰 문자)는 양쪽 다 사진·이름 없이(사용자 요청) — 메신저(양쪽 프로필)는 양쪽 다 보인다 */}
-                          {(kakao || !rightSide) && <span className="im-face">{runEnd && <Face ch={ch} className="f" crop={ch && relFaceCrop(rel, sel?.auId, ch)} />}</span>}
+                          {(kakao || !rightSide) && <span className="im-face">{(kakao || runEnd) && <Face ch={ch} className="f" crop={ch && relFaceCrop(rel, sel?.auId, ch)} />}</span>}
                           <div className="im-col">
-                            {(kakao || !rightSide) && nameNeeded && <div className="im-who">{name}</div>}
+                            {(kakao || !rightSide) && (kakao || nameNeeded) && <div className="im-who">{name}</div>}
                             {/* 사진은 아이폰 문자처럼 말풍선 없이 둥근 사진만 (사용자 확정) — 글이 같이 있으면 그 아래 글 말풍선 */}
                             {m.imgId && (
                               <div className="im-pic" onClick={() => setLbImg(m.imgId!)}><BlobImg fileRef={m.imgId} ph="" label="" /></div>
@@ -630,10 +636,10 @@ export default function RpPage() {
                             {(m.text || !m.imgId) && (
                               <div className={`im-bub${m.text.trim().length <= 3 ? ' short' : ''}`}>{m.text}</div>
                             )}
+                            {/* 메신저(양쪽 프로필)는 메시지마다 말풍선 아래에 시각 (사용자 요청) — 메신저(아이폰 문자)는
+                                시각을 안 둔다는 기존 결정을 그대로 둔다 */}
+                            {kakao && <div className="im-time">{fmtAmPm(m.date)}</div>}
                           </div>
-                          {/* 카톡형(양쪽 프로필)에서만 말풍선 옆에 작게 시각 표시 (사용자 요청) — 메신저(아이폰 문자)는
-                              시각을 안 둔다는 기존 결정을 그대로 둔다 */}
-                          {kakao && last && <span className="im-time">{fmtHM(m.date)}</span>}
                           {acts}
                         </div>
                       </React.Fragment>
