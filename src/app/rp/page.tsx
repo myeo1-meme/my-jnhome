@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 // 역극 (4.9) — 실시간 채팅형. 방 개설(자관 기반/자유) · 참여자에게만 존재 노출 ·
 // 캐릭터 선택 발화(테마색 말풍선) · 지문(/desc) · 메시지 수정/삭제 · 완결/공개 전환 · 로그(txt/html 저장 · RP LOG 올리기)
 // ※ 실시간 송수신·입력 중 표시·참여자 전원 동의는 Supabase Realtime 연동 시 활성화 (현재 localStorage)
@@ -182,13 +182,14 @@ export default function RpPage() {
     if (el && hiddenCount > 0 && el.scrollTop < 30 && keepScroll.current == null) loadMore();
   };
   // 메신저 모양에서 오른쪽(파란 말풍선)에 둘 캐릭터 — 보는 사람 기준 (내 권한 캐릭터, 관리자는 자캐)
-  const rightIds = user ? rpChars.filter(c => !!charGrant(c, user.id) || (!!c.own && isAdmin)).map(c => c.id) : [];
+  // 방 화면과 같은 순서 — 캐릭터에 정해 둔 쪽(rpSide)이 있으면 그것, 없으면 내 권한 캐릭터/자캐
+  const rightIds = user ? rpChars.filter(c => (c.rpSide ? c.rpSide === 'r' : (!!charGrant(c, user.id) || (!!c.own && isAdmin)))).map(c => c.id) : [];
   /* SHOW ALL (커플홈 사용자 요청) — 참여자 누구나, 관리자가 아니어도·모바일(머리줄 숨김)에서도 대화 전부를 새 탭 한 장으로.
      방의 모양(대본/메신저) 그대로, 사진 없이 */
   const showAll = () => {
     if (!sel) return;
-    const style = sel.style === 'imsg' ? 'imsg' : 'script';
-    openLogWindow(sel.title, rpLogHtml({ title: sel.title, sub: roomLabel(sel) }, allMsgs, rpChars, { time: false, style, rightIds }));
+    const style = sel.style === 'imsg' || sel.style === 'kakao' ? 'imsg' : 'script';
+    openLogWindow(sel.title, rpLogHtml({ title: sel.title, sub: roomLabel(sel) }, allMsgs, rpChars, { time: false, style, rightIds, kakao: sel.style === 'kakao' }));
   };
 
   const [text, setText] = useState('');
