@@ -15,6 +15,9 @@ export interface RpMessage {
   rp?: boolean;
   /** 사진 메시지 (커플홈 — 메신저 방에서 상대에게 사진을 보냈다는 컨셉) — 파일 id. 글 없이 사진만도 된다 */
   imgId?: string;
+  /** 이 메시지 하나만 좌/우를 뒤집고 싶을 때 (v2.2 사용자 요청) — 캐릭터의 기본 쪽(Character.rpSide)을
+   *  덮어쓴다. 이미 보낸 메시지도 EDIT에서 바꿀 수 있다. */
+  side?: 'l' | 'r';
 }
 
 export interface RpRoom {

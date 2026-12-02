@@ -69,7 +69,7 @@ export default function RpPage() {
   const pool = useMembers();
   const adminIds = adminIdsOf(pool);   // 자관 기반 방은 운영자 자캐가 있으면 관리자도 당사자 (커플홈)
   const memberIdsOf = (r: RpRoom) => rpMemberIds(r, rels, chars, adminIds);
-  const [chars] = useLocalList<Character>('ohome.chars.v1', CHAR_SEED);
+  const [chars, setChars] = useLocalList<Character>('ohome.chars.v1', CHAR_SEED);
   const [rels] = useLocalList<Relation>('ohome.rels.v1', REL_SEED);
   const [selId, setSelId] = useState<string | null>(null);
   const [fStatus, setFStatus] = useState<'all' | 'ongoing' | 'done'>('ongoing'); // 우측 상태 필터 — 진행중이 기본
@@ -118,6 +118,12 @@ export default function RpPage() {
 
   const [speaker, setSpeaker] = useState<string>('');   // charId | 'desc' (플레이어 발화는 없앴다, v2.0)
   const [pickOpen, setPickOpen] = useState(false);
+  // 캐릭터 선택 창에서 얼굴 사진을 누르면 그 캐릭터의 말풍선 기본 위치(왼쪽/오른쪽)를 정하는 창 (v2.2 사용자 요청)
+  const [sidePickFor, setSidePickFor] = useState<Character | null>(null);
+  const setCharSide = (c: Character, side: 'l' | 'r' | undefined) => {
+    setChars(chars.map(x => (x.id === c.id ? { ...x, rpSide: side } : x)));
+    setSidePickFor(null);
+  };
   useEffect(() => { setSpeaker(speakChars[0]?.id ?? 'desc'); setPickOpen(false); }, [sel?.id, speakChars]);
 
   // 입장 시 읽음 처리 (N 뱃지 해제) — 브라우저에만 기록한다 (v2.0).
@@ -246,13 +252,7 @@ export default function RpPage() {
       ...(imsg && plainRp ? { rp: true } : {}),   // 메신저 방의 「일반 RP」 — 원래 역극 모양으로 (커플홈)
     };
     // 사진과 글을 같이 보내면 **따로 두 개**로 (사용자 확정 — 한 글에 사진+말풍선이 붙는 모양이 별로였다): 사진 먼저, 글 다음
-    // 시각은 각자 기기의 시계(Date.now())를 그대로 쓰는데, 상대 기기와 시계가 몇 초~몇 분만
-    // 어긋나 있어도(흔한 일) 내가 보낸 메시지가 이미 와 있던 상대 메시지보다 "과거"로 저장돼
-    // 대화 순서가 섞여 보였다 (v2.1 사용자 제보 — "채팅이 시간 순서대로 올라가지 않고 섞인다").
-    // 고쳐 맞출 수 없는 상대 시계 대신, 이 방에 이미 보이는 가장 늦은 메시지 시각보다는
-    // 항상 뒤가 되도록 내 시계 값을 보정한다 — 내 시계가 느려도 새 메시지가 과거로 끼어들 일이 없다.
-    const lastMs = allMsgs.length ? new Date(allMsgs[allMsgs.length - 1].date).getTime() : 0;
-    const now = Math.max(Date.now(), Number.isFinite(lastMs) ? lastMs + 1 : 0);
+    const now = Date.now();
     const out: RpMessage[] = [];
     if (imgId) out.push({ ...base, id: newId(), text: '', date: new Date(now).toISOString(), imgId });
     if (t) out.push({ ...base, id: newId(), text: t, date: new Date(now + (imgId ? 1 : 0)).toISOString() });
@@ -273,15 +273,17 @@ export default function RpPage() {
   // 메시지 수정(본인) — 모달
   const [editMsg, setEditMsg] = useState<RpMessage | null>(null);
   const [editText, setEditText] = useState('');
+  // 이미 보낸 메시지도 좌/우를 바꿀 수 있게 (v2.2 사용자 요청) — 캐릭터의 기본 쪽을 이 메시지만 덮어쓴다
+  const [editSide, setEditSide] = useState<'l' | 'r' | undefined>(undefined);
   const saveMsg = () => {
     if (!sel || !editMsg) return;
     if (!editText.trim()) { toast('내용을 입력해 주세요'); return; }
     const t = editText.trim();
     if (msgRows.some(x => x.id === editMsg.id)) {
-      setMsgRows(msgRows.map(x => (x.id === editMsg.id ? { ...x, text: t } : x)));
+      setMsgRows(msgRows.map(x => (x.id === editMsg.id ? { ...x, text: t, side: editSide } : x)));
     } else {
       setRooms(rooms.map(r => r.id === sel.id
-        ? { ...r, messages: r.messages.map(m => m.id === editMsg.id ? { ...m, text: t } : m) } : r));
+        ? { ...r, messages: r.messages.map(m => m.id === editMsg.id ? { ...m, text: t, side: editSide } : m) } : r));
     }
     setEditMsg(null);
   };
@@ -559,7 +561,7 @@ export default function RpPage() {
                   const mine = m.authorId === user.id;
                   const acts = mine && (
                     <span className="m-act">
-                      <button onClick={() => { setEditMsg(m); setEditText(m.text); }}>EDIT</button>
+                      <button onClick={() => { setEditMsg(m); setEditText(m.text); setEditSide(m.side); }}>EDIT</button>
                       <button onClick={() => removeMsg(m)}>DEL</button>
                     </span>
                   );
@@ -584,9 +586,13 @@ export default function RpPage() {
                   // 아닌 캐릭터가 왼쪽. 관리자에게는 자캐(own)가 자기 캐릭터다.
                   // 그래서 같은 방이라도 사람마다 좌우가 반대로 보인다(각자 자기 쪽이 오른쪽).
                   // 삭제된 캐릭터는 발화 당시 기록(charOwn)으로 판단.
-                  const rightSide = ch
-                    ? (!!charGrant(ch, user.id) || (!!ch.own && isAdmin))
-                    : (!!m.charOwn && isAdmin);
+                  const rightSide = m.side
+                    ? m.side === 'r'
+                    : ch?.rpSide
+                      ? ch.rpSide === 'r'
+                      : ch
+                        ? (!!charGrant(ch, user.id) || (!!ch.own && isAdmin))
+                        : (!!m.charOwn && isAdmin);
                   // 메신저 방의 이름 — 말하는 캐릭터가 바뀔 때만 (사용자 확정): 같은 캐릭터가 이어 말하면 생략,
                   // 상대 글 바로 다음에 내가 일반 RP를 쓰는 식으로 바뀌면 적는다. 기본 방은 늘 적는다
                   const prevMsg = arr[mi - 1];
@@ -670,7 +676,10 @@ export default function RpPage() {
                       <div className="rp-pick-pop" onClick={e => e.stopPropagation()}>
                         {speakChars.map(c => (
                           <button key={c.id} onClick={() => { setSpeaker(c.id); setPickOpen(false); }}>
-                            <Face ch={c} className="f" crop={relFaceCrop(rel, sel?.auId, c)} />{c.name}
+                            <span onClick={e => { e.stopPropagation(); setSidePickFor(c); }}>
+                              <Face ch={c} className="f" crop={relFaceCrop(rel, sel?.auId, c)} />
+                            </span>
+                            {c.name}
                           </button>
                         ))}
                         <button onClick={() => { setSpeaker('desc'); setPickOpen(false); }}>
@@ -847,6 +856,31 @@ export default function RpPage() {
           <button className="btn btn-dark" onClick={saveMsg}>SAVE</button>
         </>}>
         <KTextarea style={{ minHeight: 100 }} value={editText} onChange={e => setEditText(e.target.value)} />
+        {editMsg?.kind === 'char' && (
+          <div style={{ marginTop: 12 }}>
+            <label className="k-label" style={{ marginBottom: 5 }}>이 메시지의 말풍선 위치</label>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button type="button" className={`btn ${editSide === 'l' ? 'btn-dark' : 'btn-ghost'}`} onClick={() => setEditSide('l')}>왼쪽</button>
+              <button type="button" className={`btn ${editSide === 'r' ? 'btn-dark' : 'btn-ghost'}`} onClick={() => setEditSide('r')}>오른쪽</button>
+              <button type="button" className={`btn ${editSide === undefined ? 'btn-dark' : 'btn-ghost'}`} onClick={() => setEditSide(undefined)}>캐릭터 기본값</button>
+            </div>
+          </div>
+        )}
+      </Modal>
+      {/* 캐릭터 얼굴을 눌러 정하는 말풍선 기본 위치 (v2.2 사용자 요청) — 여기서 한 번 정해 두면
+          그 캐릭터가 말할 때마다(이미 보낸 것 포함, 메시지에서 따로 안 바꿨다면) 그 쪽으로 붙는다 */}
+      <Modal open={sidePickFor !== null} onClose={() => setSidePickFor(null)} small
+        title={`「${sidePickFor?.name}」 말풍선 위치`}
+        desc="역극 방에서 이 캐릭터가 말할 때 기본으로 어느 쪽에 붙을지 정합니다"
+        actions={<button className="btn btn-ghost" onClick={() => setSidePickFor(null)}>CLOSE</button>}>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button type="button" className={`btn ${sidePickFor?.rpSide === 'l' ? 'btn-dark' : 'btn-ghost'}`}
+            onClick={() => sidePickFor && setCharSide(sidePickFor, 'l')}>왼쪽</button>
+          <button type="button" className={`btn ${sidePickFor?.rpSide === 'r' ? 'btn-dark' : 'btn-ghost'}`}
+            onClick={() => sidePickFor && setCharSide(sidePickFor, 'r')}>오른쪽</button>
+          <button type="button" className={`btn ${!sidePickFor?.rpSide ? 'btn-dark' : 'btn-ghost'}`}
+            onClick={() => sidePickFor && setCharSide(sidePickFor, undefined)}>자동(권한 기준)</button>
+        </div>
       </Modal>
       {/* 캐릭터 다시 연결 — 삭제된 캐릭터의 발화를 다른 캐릭터로 (v1.9) */}
       <Modal open={relinkOpen} onClose={() => setRelinkOpen(false)} small title="캐릭터 다시 연결"
