@@ -70,6 +70,13 @@ export function CharEditForm({ initial, onSave, onCancel, auMode, existingIds }:
   });
   const [thumbCrop, setThumbCrop] = useState<CropValue | undefined>(initial?.thumbCrop);
   const [grants, setGrants] = useState<CharGrant[]>(initial?.grants ?? []); // 상대 캐릭터 회원 권한 (v1.9)
+  /* 내 캐릭터 / 상대 캐릭터 (own) — 역극(RP) 좌우 정렬·「캐릭터」 탭 분류가 이 값을 그대로 쓴다.
+   * 지금까지는 설정 화면의 "+ 캐릭터 만들기"(이 폼)로 등록하면 own이 무조건 true로 고정되고
+   * 고칠 수 있는 자리가 어디에도 없었다 — 자관 상세의 "상대 캐릭터 간단 등록"에서만 false로
+   * 떨어졌다. 그래서 상대 캐릭터를 이 화면으로 정식 등록한 홈은 두 캐릭터가 전부 own=true가
+   * 되어, 역극에서 "무조건 오른쪽 정렬"처럼 보이는 문제가 생겼다 (v2.1 사용자 제보).
+   * 이제 관리자가 직접 토글할 수 있게 연다 — AU 편집은 base 소관이라 숨긴다. */
+  const [own, setOwn] = useState(initial?.own ?? true);
   const [cropOpen, setCropOpen] = useState(false);
   const [lb, setLb] = useState<number | null>(null);   // 아트 썸네일 클릭 → 원본 보기
   // 화면 전환: 메인 폼 / 탭 전용 편집 화면
@@ -120,7 +127,7 @@ export function CharEditForm({ initial, onSave, onCancel, auMode, existingIds }:
       thumbId: artIds[0],       // 썸네일 = 첫 아트 + 크롭
       thumbCrop,
       artId: artIds[0],
-      own: initial?.own ?? true,
+      own,
       grants: grants.length ? grants : undefined,
     });
   };
@@ -340,6 +347,20 @@ export function CharEditForm({ initial, onSave, onCancel, auMode, existingIds }:
                   { value: 'member', label: '멤버공개' },
                   { value: 'private', label: '나만보기' },
                 ]} />
+            )}
+            {/* 내 캐릭터 / 상대 캐릭터 — 역극 좌우 정렬 기준(관리자는 own=true가 오른쪽).
+                관리자만 바꿀 수 있다 (v2.1 사용자 제보 대응) */}
+            {!auMode && isAdmin && (
+              <div>
+                <label className="k-label" style={{ margin: '2px 0 0' }}>캐릭터 구분</label>
+                <div className="mini-seg">
+                  <button className={own ? 'on' : ''} onClick={() => setOwn(true)}>내 캐릭터</button>
+                  <button className={!own ? 'on' : ''} onClick={() => setOwn(false)}>상대 캐릭터</button>
+                </div>
+                <p className="hint" style={{ margin: '2px 0 0' }}>
+                  역극(RP)에서 내 캐릭터는 오른쪽, 상대 캐릭터는 왼쪽에 표시됩니다 — 자관 등록 후에도 언제든 바꿀 수 있습니다
+                </p>
+              </div>
             )}
             {/* 설명은 드롭다운 **위에** (v2.0 사용자 요청 — 자관 폼과 같은 배치) */}
             <p className="hint" style={{ margin: '2px 0 0' }}>이름 폰트 — 리스트·상세 이름에 적용</p>

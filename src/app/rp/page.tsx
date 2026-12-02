@@ -246,7 +246,13 @@ export default function RpPage() {
       ...(imsg && plainRp ? { rp: true } : {}),   // 메신저 방의 「일반 RP」 — 원래 역극 모양으로 (커플홈)
     };
     // 사진과 글을 같이 보내면 **따로 두 개**로 (사용자 확정 — 한 글에 사진+말풍선이 붙는 모양이 별로였다): 사진 먼저, 글 다음
-    const now = Date.now();
+    // 시각은 각자 기기의 시계(Date.now())를 그대로 쓰는데, 상대 기기와 시계가 몇 초~몇 분만
+    // 어긋나 있어도(흔한 일) 내가 보낸 메시지가 이미 와 있던 상대 메시지보다 "과거"로 저장돼
+    // 대화 순서가 섞여 보였다 (v2.1 사용자 제보 — "채팅이 시간 순서대로 올라가지 않고 섞인다").
+    // 고쳐 맞출 수 없는 상대 시계 대신, 이 방에 이미 보이는 가장 늦은 메시지 시각보다는
+    // 항상 뒤가 되도록 내 시계 값을 보정한다 — 내 시계가 느려도 새 메시지가 과거로 끼어들 일이 없다.
+    const lastMs = allMsgs.length ? new Date(allMsgs[allMsgs.length - 1].date).getTime() : 0;
+    const now = Math.max(Date.now(), Number.isFinite(lastMs) ? lastMs + 1 : 0);
     const out: RpMessage[] = [];
     if (imgId) out.push({ ...base, id: newId(), text: '', date: new Date(now).toISOString(), imgId });
     if (t) out.push({ ...base, id: newId(), text: t, date: new Date(now + (imgId ? 1 : 0)).toISOString() });
