@@ -159,6 +159,7 @@ window.onload=function() { if (document.getElementById) {
     var rats=createDiv(3, 3);
     rats.style.visibility="hidden";
     rats.style.zIndex="999";
+    rats.style.pointerEvents="none";
     document.body.appendChild(tiny[i]=rats);
     starv[i]=0;
     tinyv[i]=0;
@@ -166,6 +167,7 @@ window.onload=function() { if (document.getElementById) {
     rats.style.backgroundColor="transparent";
     rats.style.visibility="hidden";
     rats.style.zIndex="999";
+    rats.style.pointerEvents="none";
     var rlef=createDiv(1, 5);
     var rdow=createDiv(5, 1);
     rats.appendChild(rlef);
