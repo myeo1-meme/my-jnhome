@@ -37,6 +37,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title,
     description,
+    // 검색엔진 색인 차단 (사용자 요청) — robots.txt는 "착한" 크롤러만 지키므로,
+    // 모든 페이지 <head>에 noindex도 같이 박아 이중으로 막는다.
+    robots: { index: false, follow: false, nocache: true },
     // 탭 아이콘 (v2.0 사용자 요청) — 지정했으면 기본 favicon.ico 대신 그것을 쓴다.
     // 지정이 없으면 icons를 아예 넣지 않아 Next의 기본 파일 처리를 그대로 둔다
     // 홈 화면 아이콘(apple-touch-icon)은 늘 둔다 — 아이폰 「홈 화면에 추가」·웹푸시용 (커플홈). 탭 아이콘을 지정했으면 그것으로
