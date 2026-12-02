@@ -625,10 +625,11 @@ export default function RpPage() {
                         {/* 시각 줄은 두지 않는다 (사용자 확정 — 만들어진 역극이라 실제 시간은 의미가 없다). 묶음만 가른다 */}
                         <div className={`im-msg ${rightSide ? 'me' : 'them'}${first ? ' first' : ''}${last ? ' last' : ''}${kakao ? ' kakao' : ''}`}
                           style={{ ['--cc' as string]: hexRgb(ch?.color) }}>
-                          {/* 메신저(아이폰 문자)는 양쪽 다 사진·이름 없이(사용자 요청) — 메신저(양쪽 프로필)는 양쪽 다 보인다 */}
-                          {(kakao || !rightSide) && <span className="im-face">{(kakao || runEnd) && <Face ch={ch} className="f" crop={ch && relFaceCrop(rel, sel?.auId, ch)} />}</span>}
+                          {/* 메신저(아이폰 문자)는 양쪽 다 사진·이름 없이(사용자 요청). 메신저(양쪽 프로필)는 양쪽 다 보이되,
+                              같은 캐릭터가 이어 말하면 얼굴·이름은 묶음의 첫 말풍선에만 (나머지는 자리만 비워 줄을 맞춘다) */}
+                          {kakao && <span className="im-face">{first && <Face ch={ch} className="f" crop={ch && relFaceCrop(rel, sel?.auId, ch)} />}</span>}
                           <div className="im-col">
-                            {(kakao || !rightSide) && (kakao || nameNeeded) && <div className="im-who">{name}</div>}
+                            {kakao && first && <div className="im-who">{name}</div>}
                             {/* 사진은 아이폰 문자처럼 말풍선 없이 둥근 사진만 (사용자 확정) — 글이 같이 있으면 그 아래 글 말풍선 */}
                             {m.imgId && (
                               <div className="im-pic" onClick={() => setLbImg(m.imgId!)}><BlobImg fileRef={m.imgId} ph="" label="" /></div>
@@ -637,9 +638,9 @@ export default function RpPage() {
                             {(m.text || !m.imgId) && (
                               <div className={`im-bub${m.text.trim().length <= 3 ? ' short' : ''}`}>{m.text}</div>
                             )}
-                            {/* 메신저(양쪽 프로필)는 메시지마다 말풍선 아래에 시각 (사용자 요청) — 메신저(아이폰 문자)는
+                            {/* 메신저(양쪽 프로필)는 이어 말한 묶음의 맨 끝에 시각을 한 번만 (사용자 요청) — 메신저(아이폰 문자)는
                                 시각을 안 둔다는 기존 결정을 그대로 둔다 */}
-                            {kakao && <div className="im-time">{fmtAmPm(m.date)}</div>}
+                            {kakao && last && <div className="im-time">{fmtAmPm(m.date)}</div>}
                           </div>
                           {acts}
                         </div>
