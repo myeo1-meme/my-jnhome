@@ -848,9 +848,9 @@ a{color:inherit;text-decoration:none}
 .picker-hue-cursor{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);transform:translate(-50%,-50%);pointer-events:none}
 
 /* 리치 에디터 (TipTap — 자체 스타일 툴바, 7장) */
-.re-wrap{position:relative;border:1.5px solid var(--line);border-radius:var(--radius-s);background:#fff;overflow:hidden}
+.re-wrap{position:relative;border:1.5px solid var(--line);border-radius:var(--radius-s);background:#fff;overflow:clip} /* clip — hidden은 스크롤 컨테이너가 돼서 툴바 sticky를 막는다 */
 .re-wrap:focus-within{border-color:var(--focus-bd,var(--steel-3));box-shadow:var(--focus-ring,0 0 0 3px rgba(60,67,77,.12))}
-.re-toolbar{display:flex;align-items:center;gap:2px;padding:6px 8px;border-bottom:1px solid var(--line);background:#fafafb;flex-wrap:wrap}
+.re-toolbar{display:flex;align-items:center;gap:2px;padding:6px 8px;border-bottom:1px solid var(--line);background:#fafafb;flex-wrap:wrap;position:sticky;top:0;z-index:30;box-shadow:0 1px 0 var(--line)}
 .re-btn{min-width:28px;height:28px;padding:0 7px;border-radius:6px;font-size:calc(13px*var(--fs,1));color:var(--sub);display:grid;place-items:center;transition:.13s}
 .re-btn:hover{background:#eef0f2;color:var(--ink)}
 .re-btn.on{background:var(--ink);color:#fff}
@@ -2085,3 +2085,45 @@ body.edit-on .main-grid.gridlines .wgt{outline-offset:0}
 .ph.ph-up{display:flex;align-items:center;justify-content:center;cursor:var(--cur-pointer,pointer);flex-direction:column;gap:10px;transition:filter .15s,box-shadow .15s}
 .ph.ph-up:hover,.ph.ph-up:focus-visible{filter:brightness(1.18);outline:none;box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}
 .ph-up-hint{font-style:normal;z-index:2;font-size:calc(12.5px*var(--fs,1));letter-spacing:.04em;color:#fff;padding:9px 16px;border-radius:999px;border:1px dashed rgba(255,255,255,.65);background:rgba(255,255,255,.1)}
+
+
+/* ===== 글쓰기 개선 (v2.1) ===== */
+/* 에디터를 감싼 카드(.panel)의 overflow:hidden도 sticky를 막는다 — 에디터가 든 카드만 clip으로 (모서리 둥글림은 그대로) */
+.panel:has(.re-wrap){overflow:clip}
+@supports not (overflow:clip){ .re-wrap,.panel:has(.re-wrap){overflow:hidden} }
+/* 볼드 — 본문 굵기(--fw-body)가 가벼우면 strong의 기본값 bolder가 400에 그쳐 굵어 보이지 않았다. 700으로 못박는다 */
+.re-content strong,.re-content b,.post-body strong,.post-body b,.prose strong,.html-body strong,.html-body b{font-weight:700}
+.re-content,.post-body,.prose,.html-body{font-synthesis:weight style}
+/* 문단 간격 — .prose/.html-body는 전역 reset(margin:0) 때문에 문단이 붙어 보였다 */
+.prose p,.html-body p{margin:8px 0}
+.prose h2,.html-body h2{margin:16px 0 6px}.prose h3,.html-body h3{margin:14px 0 5px}
+.prose ul,.prose ol,.html-body ul,.html-body ol,.post-body ul,.post-body ol{padding-left:22px;margin:8px 0}
+/* 빈 문단은 ::after 하나로만 한 줄 높이 */
+.post-body p:empty::before{content:none}
+.re-content p:empty::after{content:"\00a0"}
+.re-content p:has(> br.ProseMirror-trailingBreak:only-child)::after{content:none}
+/* 정렬·글자색은 style 속성으로 저장되므로 별도 규칙이 필요 없다 */
+/* 마크다운 글 — 엔터 두 번(빈 줄 하나)이 눈에 보이는 빈 줄 하나가 되게 (v2.1 사용자 제보) */
+.md-flow>p{margin:0 0 1.85em}
+.md-flow>p:last-child{margin-bottom:0}
+.md-flow>p.md-gap{margin:0}
+.md-flow>h1,.md-flow>h2,.md-flow>h3{margin:0 0 .6em}
+.md-flow>ul,.md-flow>ol,.md-flow>blockquote,.md-flow>pre{margin:0 0 1.85em}
+
+/* 글자색·크기 팝업 툴바 아이콘/팝업 */
+.re-ico-c{font-weight:700;font-size:13px;line-height:1;border-bottom:3px solid var(--ink);padding:0 1px 1px}
+.re-ico-h{font-weight:700;font-size:12px;line-height:1;background:#fff3a3;color:#333;padding:2px 4px;border-radius:3px}
+.re-btn.on .re-ico-c{color:inherit}
+.re-pop{position:fixed;z-index:400;width:208px;padding:10px;background:#fff;border:1.5px solid var(--line);border-radius:10px;box-shadow:0 12px 34px rgba(0,0,0,.22);color:var(--ink)}
+.re-pop-ttl{font-size:11px;font-weight:700;color:var(--sub);margin:0 0 7px;letter-spacing:.05em}
+.re-sw{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.re-sw-i{width:100%;aspect-ratio:1;border-radius:6px;border:1px solid rgba(0,0,0,.18);cursor:var(--cur-pointer,pointer)}
+.re-sw-i:hover{transform:scale(1.12)}
+.re-sz{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.re-sz-i{height:28px;border-radius:6px;border:1px solid var(--line);font-size:12px;color:var(--ink);background:#fafafb}
+.re-sz-i:hover{background:var(--ink);color:#fff}
+.re-pop-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;font-size:11.5px;color:var(--sub)}
+.re-pop-row label{display:flex;align-items:center;gap:6px}
+.re-pop-row input[type=color]{width:30px;height:24px;padding:0;border:1px solid var(--line);border-radius:5px;background:#fff}
+.re-pop-x{padding:4px 10px;border-radius:6px;border:1px solid var(--line);font-size:11px;color:var(--ink);background:#fafafb}
+.re-pop-x:hover{background:var(--ink);color:#fff}

@@ -19,6 +19,12 @@ export function sanitizeHtml(html: string): string {
 export function renderBody(mode: PostMode, body: string): string {
   // breaks: 엔터 한 번이 그대로 줄바꿈 (커플홈 사용자 제보 — 「일기에 엔터가 통하지 않아」).
   // 마크다운 원칙대로면 빈 줄을 둬야 문단이 나뉘는데, 일기·게시글을 쓰는 사람은 엔터 = 줄바꿈으로 기대한다
-  const raw = mode === 'md' ? (marked.parse(body, { async: false, breaks: true }) as string) : body;
-  return sanitizeHtml(raw);
+  if (mode !== 'md') return sanitizeHtml(body);
+  // 빈 줄이 두 개 이상(엔터 세 번 이상)이면 마크다운은 그냥 하나로 합쳐 버린다 — 늘어난 만큼
+  // 빈 줄을 되살린다 (v2.1 사용자 제보 — 「엔터로 띄웠는데 붙어서 나온다」). 코드 블록 안은 건드리지 않는다
+  const keepBlank = body.replace(/\r\n/g, '\n').split(/(```[\s\S]*?```)/g).map((part, i) =>
+    i % 2 ? part : part.replace(/\n{3,}/g, m => `\n\n${'<p class="md-gap">&nbsp;</p>\n\n'.repeat(m.length - 2)}`)).join('');
+  const raw = marked.parse(keepBlank, { async: false, breaks: true }) as string;
+  // .md-flow — 문단 사이를 「빈 줄 하나」 높이로 (globals.css)
+  return sanitizeHtml(`<div class="md-flow">${raw}</div>`);
 }
