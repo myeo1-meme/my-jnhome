@@ -104,7 +104,9 @@ export function RpLogModal({ room, msgs, chars, sub, isAdmin, rightIds, faceInfo
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <KCheck label="프로필 사진 넣기" checked={withFaces} onChange={setWithFaces} />
           <small className="hint" style={{ margin: 0 }}>
-            {facesBusy ? '사진 주소를 불러오는 중…' : style === 'imsg' ? '말풍선 옆에 얼굴 — 주소는 홈 저장소의 것을 그대로 씁니다' : '이름 앞에 얼굴 — 주소는 홈 저장소의 것을 그대로 씁니다'}
+            {facesBusy ? '사진 주소를 불러오는 중…'
+              : style === 'imsg' ? (kakao ? '말풍선 옆에 얼굴 (같은 캐릭터가 이어 말하면 첫 말풍선에만) — 주소는 홈 저장소의 것을 그대로 씁니다' : '아이폰 문자 모양은 사진·이름 없이 저장됩니다 (사진은 대본 모양이나 양쪽 프로필 방에서)')
+              : '이름 앞에 얼굴 — 주소는 홈 저장소의 것을 그대로 씁니다'}
           </small>
         </div>
         <div>
