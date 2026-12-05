@@ -45,6 +45,7 @@ export function TopBar() {
   // 모바일 메뉴 서랍 — 620px 이하에서는 상단 메뉴(.gnb)가 통째로 숨겨져, 홈 화면 밖에서는
   // 다른 페이지(자관·캐릭터 등)로 갈 길이 없었다 (v2.1 사용자 제보). 햄버거 버튼으로 전체 메뉴를 연다.
   const [navOpen, setNavOpen] = useState(false);
+  const [charsOpen, setCharsOpen] = useState(false); // 「캐릭터」를 누르면 아래 목록이 펼쳐진다 (v2.1 사용자 요청)
   const mc = useMenuChars(); // 서랍의 「캐릭터」 아래에 캐릭터를 펼쳐 보임 (v2.1 사용자 요청)
   const navBoxRef = useRef<HTMLDivElement>(null);
   useEffect(() => { setNavOpen(false); }, [pathname]);
@@ -208,12 +209,17 @@ export function TopBar() {
                   <div className="m-cap">{item.label}</div>
                   {item.children.map(c => (
                     <React.Fragment key={c.href}>
-                      <button className={pathname === c.href ? 'on' : ''}
-                        onClick={() => { setNavOpen(false); nav(c.href); }}>
-                        {c.label}{dotHrefs.has(c.href) && <small className="nd">●</small>}
-                      </button>
-                      {isCharsMenuHref(c.href) && mc.loaded && (
+                      {isCharsMenuHref(c.href) && mc.loaded ? (
+                        <button className={`m-fold ${charsOpen ? 'open' : ''}`} onClick={() => setCharsOpen(o => !o)}>{c.label}</button>
+                      ) : (
+                        <button className={pathname === c.href ? 'on' : ''}
+                          onClick={() => { setNavOpen(false); nav(c.href); }}>
+                          {c.label}{dotHrefs.has(c.href) && <small className="nd">●</small>}
+                        </button>
+                      )}
+                      {isCharsMenuHref(c.href) && mc.loaded && charsOpen && (
                         <>
+                          <button className="m-char-all" onClick={() => { setNavOpen(false); nav(c.href); }}>캐릭터 목록 전체 보기 ›</button>
                           {mc.list.map(ch => (
                             <div className="m-char" key={ch.id}>
                               <button onClick={() => { setNavOpen(false); nav(charPath(ch)); }}>

@@ -116,6 +116,7 @@ export function MenuListWidget() {
   const wRelEntries = relMenuEntries(openableRels(wRels, { isAdmin: wIsAdmin, loggedIn: !!wUser }));
   // 「캐릭터」 아래에 캐릭터를 바로 펼쳐 보인다 (v2.1 사용자 요청) — 관리자는 ＋추가·수정도 여기서
   const mc = useMenuChars();
+  const [charsOpen, setCharsOpen] = useState(false); // 「캐릭터」를 누르면 그 아래 목록이 펼쳐진다 (v2.1 사용자 요청)
   return (
     <div className="panel menu-list wgt-menu">
       {(menuLoaded && boardsLoaded
@@ -128,9 +129,14 @@ export function MenuListWidget() {
               {/* 커스텀 링크의 외부 주소는 새 창 (v2.0) — 상단 메뉴와 같은 규칙 */}
               {m.children.map(c => (
                 <React.Fragment key={c.href}>
-                  <a onClick={() => (/^https?:\/\//.test(c.href) ? window.open(c.href, '_blank') : router.push(c.href))}>{c.label}</a>
-                  {isCharsMenuHref(c.href) && mc.loaded && (
+                  {isCharsMenuHref(c.href) && mc.loaded ? (
+                    <a className={`mchar-head ${charsOpen ? 'open' : ''}`} onClick={() => setCharsOpen(o => !o)}>{c.label}</a>
+                  ) : (
+                    <a onClick={() => (/^https?:\/\//.test(c.href) ? window.open(c.href, '_blank') : router.push(c.href))}>{c.label}</a>
+                  )}
+                  {isCharsMenuHref(c.href) && mc.loaded && charsOpen && (
                     <>
+                      <a className="mchar all" onClick={() => router.push(c.href)}>캐릭터 목록 전체 보기 ›</a>
                       {mc.list.map(ch => (
                         <a key={ch.id} className="mchar" onClick={() => router.push(charPath(ch))}>
                           <i style={{ background: ch.color }} />{ch.name}
