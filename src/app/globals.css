@@ -2192,3 +2192,47 @@ body.edit-on .main-grid.gridlines .wgt{outline-offset:0}
   .m-drawer .m-fold.open::after{transform:rotate(180deg)}
   .m-drawer .m-char-all{padding-left:30px;font-size:calc(12px*var(--fs,1));opacity:.7}
 }
+
+
+/* ===== 인용 서식 (v2.1) =====
+   원래 블록인용 스타일이 에디터(.re-content)와 게시글(.post-body)에만 있었다. 캐릭터 소개·프로필 탭·인트로 등
+   (.prose / .html-body)은 전역 reset으로 인용의 선·들여쓰기가 모두 사라져 「에디터에선 되는데 올리면 풀린다」였다.
+   네 곳이 같은 모양을 쓰도록 한 번에 정의한다. 종류는 data-variant 로 갈린다 (RichEditor의 QUOTE_VARIANTS) */
+:is(.re-content,.post-body,.prose,.html-body,.re-qv) blockquote{
+  margin:12px 0;padding:4px 16px;border-left:3px solid var(--line);color:var(--sub);font-style:normal;
+}
+:is(.re-content,.post-body,.prose,.html-body,.re-qv) blockquote p{margin:4px 0}
+:is(.re-content,.post-body,.prose,.html-body,.re-qv) blockquote[data-variant="accent"]{
+  border-left:5px solid var(--accent);padding:6px 18px;color:var(--ink);font-size:1.06em;
+}
+:is(.re-content,.post-body,.prose,.html-body,.re-qv) blockquote[data-variant="quote"]{
+  position:relative;border:none;text-align:center;padding:34px 24px 10px;color:var(--ink);font-style:italic;
+}
+:is(.re-content,.post-body,.prose,.html-body,.re-qv) blockquote[data-variant="quote"]::before{
+  content:"\201C";position:absolute;left:50%;top:-6px;transform:translateX(-50%);
+  font-family:Georgia,'Times New Roman',serif;font-size:56px;line-height:1;color:var(--accent);opacity:.7;font-style:normal;
+}
+:is(.re-content,.post-body,.prose,.html-body,.re-qv) blockquote[data-variant="box"]{
+  border:1px solid var(--line);border-left-width:1px;border-radius:12px;padding:12px 18px;background:rgba(127,127,127,.09);color:var(--ink);
+}
+:is(.re-content,.post-body,.prose,.html-body,.re-qv) blockquote[data-variant="note"]{
+  border:1.5px dashed var(--sub);border-radius:6px;padding:10px 16px;color:var(--ink);
+}
+:is(.re-content,.post-body,.prose,.html-body,.re-qv) blockquote[data-variant="line"]{
+  border:none;border-top:1px solid var(--sub);border-bottom:1px solid var(--sub);text-align:center;padding:14px 12px;color:var(--ink);letter-spacing:.02em;
+}
+:is(.re-content,.post-body,.prose,.html-body,.re-qv) blockquote[data-variant="sticky"]{
+  border:none;background:#fff6a8;color:#4a4320;padding:12px 18px;border-radius:2px;box-shadow:2px 3px 8px rgba(0,0,0,.18);transform:rotate(-.6deg);
+}
+:is(.re-content,.post-body,.prose,.html-body,.re-qv) blockquote[data-variant="dark"]{
+  border:none;border-radius:12px;background:#1b1e23;color:#e8eaee;padding:14px 20px;
+}
+/* 서식 고르는 팝업 — 미리보기 */
+.re-qv{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.re-qv button{display:grid;gap:4px;padding:6px;border:1px solid var(--line);border-radius:8px;text-align:center;background:#fafafb;color:var(--ink)}
+.re-qv button:hover,.re-qv button.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.re-qv blockquote{margin:0 !important;font-size:12px;padding:4px 8px !important;pointer-events:none}
+.re-qv blockquote[data-variant="quote"]{padding-top:24px !important}
+.re-qv blockquote[data-variant="quote"]::before{font-size:36px !important;top:-4px !important}
+.re-qv span{font-size:10.5px;color:var(--sub)}
+.re-pop:has(.re-qv){width:236px}

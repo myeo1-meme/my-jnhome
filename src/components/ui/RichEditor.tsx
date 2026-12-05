@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
+import Blockquote from '@tiptap/extension-blockquote';
 import { TextStyle, Color, FontSize, BackgroundColor } from '@tiptap/extension-text-style';
 import TextAlign from '@tiptap/extension-text-align';
 import { putBlob } from '@/lib/blobStore';
@@ -31,6 +32,31 @@ function TBtn({ on, label, title, onClick }: { on?: boolean; label: React.ReactN
 
 /* 글자 색·크기 팝업 — 툴바가 모바일에서 가로 스크롤(overflow)이라, 팝업을 툴바 안에 두면 잘린다.
    그래서 버튼 위치를 재서 화면 기준(fixed)으로 띄운다. 바깥을 누르거나 스크롤하면 닫힌다 */
+/* 인용 서식 종류 — 저장은 <blockquote data-variant="…"> 로 한다. 모양은 globals.css (게시글·프로필 소개 등
+   어디서 보든 같은 규칙을 쓴다). 바꿀 때는 이 목록과 CSS의 [data-variant]를 함께 고친다 */
+export const QUOTE_VARIANTS: { id: string; label: string }[] = [
+  { id: '', label: '기본 (왼쪽 선)' },
+  { id: 'accent', label: '강조 선' },
+  { id: 'quote', label: '따옴표' },
+  { id: 'box', label: '박스' },
+  { id: 'note', label: '메모 (점선)' },
+  { id: 'line', label: '위아래 선' },
+  { id: 'sticky', label: '포스트잇' },
+  { id: 'dark', label: '다크 카드' },
+];
+/* 블록인용에 variant 속성을 더한 확장 */
+const QuoteWithVariant = Blockquote.extend({
+  addAttributes() {
+    return {
+      variant: {
+        default: null,
+        parseHTML: (el: HTMLElement) => el.getAttribute('data-variant') || null,
+        renderHTML: (a: { variant?: string | null }) => (a.variant ? { 'data-variant': a.variant } : {}),
+      },
+    };
+  },
+});
+
 const SWATCHES = ['#1b1e23', '#6b7280', '#b91c1c', '#ea580c', '#ca8a04', '#15803d', '#0e7490', '#1d4ed8', '#6d28d9', '#be185d', '#ffffff'];
 const SIZES = [11, 12, 13, 14, 16, 18, 20, 24, 28, 32, 40];
 
@@ -90,7 +116,7 @@ export function RichEditor({ value, onChange, placeholder }: {
   const [busy, setBusy] = useState(false);
   const editor = useEditor({
     extensions: [
-      StarterKit, Image,
+      StarterKit.configure({ blockquote: false }), QuoteWithVariant, Image,
       // 글자 색·크기·형광펜 — <span style="color:…"> 형태로 저장된다 (새니타이저가 style을 허용한다)
       TextStyle, Color, FontSize, BackgroundColor,
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
@@ -213,8 +239,31 @@ export function RichEditor({ value, onChange, placeholder }: {
           onClick={() => editor.chain().focus().toggleBulletList().run()} />
         <TBtn title="번호 목록" label="1≡" on={editor.isActive('orderedList')}
           onClick={() => editor.chain().focus().toggleOrderedList().run()} />
-        <TBtn title="인용" label="❝" on={editor.isActive('blockquote')}
-          onClick={() => editor.chain().focus().toggleBlockquote().run()} />
+        <Pop title="인용" on={editor.isActive('blockquote')} label="❝">
+          {close => (
+            <>
+              <div className="re-pop-ttl">인용 서식</div>
+              <div className="re-qv">
+                {QUOTE_VARIANTS.map(v => (
+                  <button key={v.id || 'default'} type="button"
+                    className={editor.isActive('blockquote') && ((editor.getAttributes('blockquote').variant as string | null) || '') === v.id ? 'on' : ''}
+                    onClick={() => {
+                      const c = editor.chain().focus();
+                      if (!editor.isActive('blockquote')) c.setBlockquote();
+                      c.updateAttributes('blockquote', { variant: v.id || null }).run();
+                      close();
+                    }}>
+                    <blockquote data-variant={v.id || undefined}>가나다</blockquote>
+                    <span>{v.label}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="re-pop-row">
+                <button type="button" className="re-pop-x" onClick={() => { editor.chain().focus().unsetBlockquote().run(); close(); }}>인용 해제</button>
+              </div>
+            </>
+          )}
+        </Pop>
         <TBtn title="왼쪽 정렬" label="⇤" on={editor.isActive({ textAlign: 'left' })}
           onClick={() => editor.chain().focus().setTextAlign('left').run()} />
         <TBtn title="가운데 정렬" label="↔" on={editor.isActive({ textAlign: 'center' })}
