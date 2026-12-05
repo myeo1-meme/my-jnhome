@@ -408,7 +408,7 @@ export function RelForm({ initial, auId, myChars, memberNames, existingIds, onSa
   return (
     <div className="write-grid">
       {/* 좌: 유형 · 내 캐릭터 연동(등록 시) · 아트 */}
-      <div className="panel" style={{ padding: 24, display: 'grid', gap: 14, alignContent: 'start' }}>
+      <div className="panel" style={{ padding: 24, display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 14, alignContent: 'start' }}>
         <div>
           <label className="k-label">유형</label>
           {isNew ? (

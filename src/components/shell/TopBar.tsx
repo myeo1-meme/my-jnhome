@@ -41,6 +41,19 @@ export function TopBar() {
   const toast = useToast();
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  // 모바일 메뉴 서랍 — 620px 이하에서는 상단 메뉴(.gnb)가 통째로 숨겨져, 홈 화면 밖에서는
+  // 다른 페이지(자관·캐릭터 등)로 갈 길이 없었다 (v2.1 사용자 제보). 햄버거 버튼으로 전체 메뉴를 연다.
+  const [navOpen, setNavOpen] = useState(false);
+  const navBoxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { setNavOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!navOpen) return;
+    const close = (e: PointerEvent) => {
+      if (!navBoxRef.current?.contains(e.target as Node)) setNavOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [navOpen]);
   const [menuSet, , menuLoaded] = useMenuSettings(); // 메뉴 관리 (5.2) — 노출·순서·이름
   const { boards, loaded: boardsLoaded } = useBoards(); // 다중 게시판 (5.2) — 게시판 그룹에 동적 반영
   const { map: secMap } = useSections();
@@ -178,6 +191,35 @@ export function TopBar() {
     <header className="topbar" ref={topRef}>
       {/* 로고 — 텍스트·서브타이틀·정렬은 환경설정 > 디자인 (5.2).
           로고 글씨는 실제 글자 모양만큼 자리를 잡는다 (커플홈 — 필기체 로고가 바 밖으로 넘쳤다) */}
+      {/* 모바일 전용 메뉴 버튼·서랍 (PC에서는 CSS로 숨김) */}
+      <div className="m-nav" ref={navBoxRef}>
+        <button type="button" className="m-burger" aria-label="메뉴 열기" aria-expanded={navOpen}
+          onClick={() => setNavOpen(o => !o)}>
+          <i /><i /><i />
+        </button>
+        {navOpen && (
+          <div className="m-drawer">
+            {menu.length === 0 && <div className="m-cap">메뉴를 불러오는 중…</div>}
+            {menu.map(item =>
+              item.children ? (
+                <div className="m-grp" key={item.label}>
+                  <div className="m-cap">{item.label}</div>
+                  {item.children.map(c => (
+                    <button key={c.href} className={pathname === c.href ? 'on' : ''}
+                      onClick={() => { setNavOpen(false); nav(c.href); }}>
+                      {c.label}{dotHrefs.has(c.href) && <small className="nd">●</small>}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <button key={item.label} className={pathname === item.href ? 'on' : ''}
+                  onClick={() => { setNavOpen(false); nav(item.href!); }}>
+                  {item.label}{dotHrefs.has(item.href!) && <small className="nd">●</small>}
+                </button>
+              ))}
+          </div>
+        )}
+      </div>
       <div className="brand" onClick={() => nav('/')}>
         {siteLoaded && <InkFit as="span" className="bt" text={site.title} />}
         {siteLoaded && site.subtitle && <small className={`al-${site.align}`}>{site.subtitle}</small>}

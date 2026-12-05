@@ -162,7 +162,7 @@ export function CharEditForm({ initial, onSave, onCancel, auMode, existingIds }:
   return (
     <div className="write-grid">
       {/* 좌: 아트/스펙/컬러/본문/탭 */}
-      <div className="panel" style={{ padding: 24, display: 'grid', gap: 12, alignContent: 'start' }}>
+      <div className="panel" style={{ padding: 24, display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 12, alignContent: 'start' }}>
         {/* 아트 목록 */}
         <label className="k-label" style={{ margin: 0 }}>
           아트 <span style={{ fontWeight: 400, color: 'var(--faint)' }}>— 첫 장이 대표 풀 아트 · 리스트 썸네일은 첫 장에서 3:4 크롭 · ⠿ 순서 변경</span>
@@ -415,7 +415,7 @@ function TabEditView({ tab, onChange, onDelete, onBack }: {
   onBack: () => void;
 }) {
   return (
-    <div className="panel" style={{ padding: 24, display: 'grid', gap: 12 }}>
+    <div className="panel" style={{ padding: 24, display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 12 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <button className="btn btn-ghost" onClick={onBack}>‹ 돌아가기</button>
         <b style={{ fontSize: 14 }}>탭 편집</b>
