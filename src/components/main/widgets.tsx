@@ -15,6 +15,8 @@ import { useFonts } from '@/lib/fontStore';
 import { BannerEditor, BannerSlide, DEMO_SLIDES, DdayEditor, DdayTextSettings, DecoEditor, TodoEditor, TodoSetItem } from '@/components/main/widgetEditors';
 import { CroppedBlobImg, CropValue } from '@/components/ui/CropEditor';
 import { useLocalList } from '@/lib/postStore';
+import { Relation, REL_SEED, openableRels, relMenuEntries, charPath } from '@/lib/charStore';
+import { useMenuChars, isCharsMenuHref } from '@/lib/useMenuChars';
 import { RoadItem, ROAD_SEED, BackupPost, BACKUP_SEED } from '@/lib/galleryStore';
 import { DiaryPost, DIARY_SEED, Mood, MOOD_SEED, moodTint, diaryOrder } from '@/lib/diaryStore';
 import { useSched, eventColor } from '@/lib/schedStore';
@@ -109,10 +111,15 @@ export function MenuListWidget() {
   const { user: wUser, isAdmin: wIsAdmin } = useAuth(); // 공개범위 필터 (v1.9)
   const { map: wSecMap } = useSections();      // 여러 개로 만든 섹션 (v2.0 — 빠져 있었다)
   const { links: wLinks } = useCustomLinks();  // 커스텀 링크 (v2.0)
+  // 자관 항목 — 상단 메뉴에는 있는데 이 위젯에는 빠져 있어, 모바일 홈에서 자관 목록이 안 보였다 (v2.1 사용자 제보)
+  const [wRels] = useLocalList<Relation>('ohome.rels.v1', REL_SEED);
+  const wRelEntries = relMenuEntries(openableRels(wRels, { isAdmin: wIsAdmin, loggedIn: !!wUser }));
+  // 「캐릭터」 아래에 캐릭터를 바로 펼쳐 보인다 (v2.1 사용자 요청) — 관리자는 ＋추가·수정도 여기서
+  const mc = useMenuChars();
   return (
     <div className="panel menu-list wgt-menu">
       {(menuLoaded && boardsLoaded
-        ? buildMenu(menuSet, [...boardEntries(boards), ...sectionMenuEntries(wSecMap), ...linkEntries(wLinks)], { loggedIn: !!wUser, isAdmin: wIsAdmin, id: wUser?.id })
+        ? buildMenu(menuSet, [...boardEntries(boards), ...sectionMenuEntries(wSecMap), ...wRelEntries, ...linkEntries(wLinks)], { loggedIn: !!wUser, isAdmin: wIsAdmin, id: wUser?.id })
         : []).map(m =>
         m.children ? (
           <div key={m.label} className={`mgrp ${open === m.label ? 'open' : ''}`}>
@@ -120,7 +127,20 @@ export function MenuListWidget() {
             <div className="msub">
               {/* 커스텀 링크의 외부 주소는 새 창 (v2.0) — 상단 메뉴와 같은 규칙 */}
               {m.children.map(c => (
-                <a key={c.href} onClick={() => (/^https?:\/\//.test(c.href) ? window.open(c.href, '_blank') : router.push(c.href))}>{c.label}</a>
+                <React.Fragment key={c.href}>
+                  <a onClick={() => (/^https?:\/\//.test(c.href) ? window.open(c.href, '_blank') : router.push(c.href))}>{c.label}</a>
+                  {isCharsMenuHref(c.href) && mc.loaded && (
+                    <>
+                      {mc.list.map(ch => (
+                        <a key={ch.id} className="mchar" onClick={() => router.push(charPath(ch))}>
+                          <i style={{ background: ch.color }} />{ch.name}
+                          {mc.isAdmin && <small onClick={e => { e.stopPropagation(); router.push(`${charPath(ch)}/edit`); }}>수정</small>}
+                        </a>
+                      ))}
+                      {mc.isAdmin && <a className="mchar add" onClick={() => router.push('/chars/new?next=/chars')}>＋ 캐릭터 추가</a>}
+                    </>
+                  )}
+                </React.Fragment>
               ))}
             </div>
           </div>

@@ -5,7 +5,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { boardEntries, useMenuSettings, buildMenu } from '@/lib/menuStore';
-import { Relation, REL_SEED, openableRels, relMenuEntries } from '@/lib/charStore';
+import { Relation, REL_SEED, openableRels, relMenuEntries, charPath } from '@/lib/charStore';
+import { useMenuChars, isCharsMenuHref } from '@/lib/useMenuChars';
 import { useLocalList } from '@/lib/postStore';
 import { useBoards } from '@/lib/boardStore';
 import { useSections, sectionMenuEntries } from '@/lib/sectionStore';
@@ -44,6 +45,7 @@ export function TopBar() {
   // 모바일 메뉴 서랍 — 620px 이하에서는 상단 메뉴(.gnb)가 통째로 숨겨져, 홈 화면 밖에서는
   // 다른 페이지(자관·캐릭터 등)로 갈 길이 없었다 (v2.1 사용자 제보). 햄버거 버튼으로 전체 메뉴를 연다.
   const [navOpen, setNavOpen] = useState(false);
+  const mc = useMenuChars(); // 서랍의 「캐릭터」 아래에 캐릭터를 펼쳐 보임 (v2.1 사용자 요청)
   const navBoxRef = useRef<HTMLDivElement>(null);
   useEffect(() => { setNavOpen(false); }, [pathname]);
   useEffect(() => {
@@ -205,10 +207,27 @@ export function TopBar() {
                 <div className="m-grp" key={item.label}>
                   <div className="m-cap">{item.label}</div>
                   {item.children.map(c => (
-                    <button key={c.href} className={pathname === c.href ? 'on' : ''}
-                      onClick={() => { setNavOpen(false); nav(c.href); }}>
-                      {c.label}{dotHrefs.has(c.href) && <small className="nd">●</small>}
-                    </button>
+                    <React.Fragment key={c.href}>
+                      <button className={pathname === c.href ? 'on' : ''}
+                        onClick={() => { setNavOpen(false); nav(c.href); }}>
+                        {c.label}{dotHrefs.has(c.href) && <small className="nd">●</small>}
+                      </button>
+                      {isCharsMenuHref(c.href) && mc.loaded && (
+                        <>
+                          {mc.list.map(ch => (
+                            <div className="m-char" key={ch.id}>
+                              <button onClick={() => { setNavOpen(false); nav(charPath(ch)); }}>
+                                <i style={{ background: ch.color }} />{ch.name}
+                              </button>
+                              {mc.isAdmin && <button className="ed" onClick={() => { setNavOpen(false); nav(`${charPath(ch)}/edit`); }}>수정</button>}
+                            </div>
+                          ))}
+                          {mc.isAdmin && (
+                            <button className="m-char-add" onClick={() => { setNavOpen(false); nav('/chars/new?next=/chars'); }}>＋ 캐릭터 추가</button>
+                          )}
+                        </>
+                      )}
+                    </React.Fragment>
                   ))}
                 </div>
               ) : (

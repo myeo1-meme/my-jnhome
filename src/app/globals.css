@@ -2168,3 +2168,17 @@ body.edit-on .main-grid.gridlines .wgt{outline-offset:0}
   .form-actions .btn{min-height:44px}
   .panel:has(.form-actions){overflow:clip}
 }
+
+
+/* 메뉴 속 캐릭터 목록 — 홈 메뉴 위젯(.menu-list)·햄버거 서랍 (v2.1 사용자 요청) */
+.menu-list .msub a.mchar{display:flex;align-items:center;gap:8px;padding:7px 12px 7px 26px;font-size:calc(12px*var(--fs,1))}
+.menu-list .msub a.mchar i{width:8px;height:8px;border-radius:50%;flex-shrink:0;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+.menu-list .msub a.mchar small{margin:0 0 0 auto;float:none;padding:2px 8px;border-radius:999px;background:#eef0f2;color:var(--sub);font-size:calc(10.5px*var(--fs,1))}
+.menu-list .msub a.mchar.add{color:var(--accent);padding-left:26px}
+@media (max-width:620px){
+  .m-drawer .m-char{display:flex;align-items:center}
+  .m-drawer .m-char > button:first-child{flex:1;padding-left:30px;font-size:calc(13px*var(--fs,1));opacity:.9}
+  .m-drawer .m-char i{width:8px;height:8px;border-radius:50%;flex-shrink:0;box-shadow:0 0 0 1px rgba(255,255,255,.3)}
+  .m-drawer .m-char .ed{width:auto;flex:0 0 auto;padding:6px 12px;font-size:11px;border-radius:999px;background:rgba(255,255,255,.1)}
+  .m-drawer .m-char-add{padding-left:30px;font-size:calc(13px*var(--fs,1));color:var(--accent,#e8b4b8)}
+}
