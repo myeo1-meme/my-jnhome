@@ -1205,6 +1205,10 @@ export default function RelDetailPage() {
           <button className={tab === 'tl' ? 'on' : ''} onClick={() => setTab('tl')}><span className="lb-pc">TIMELINE</span><span className="lb-m">T</span></button>
           {/* QUESTIONS 섹션은 ＋로 추가해야 생김 (v1.9) — 처음에는 타임라인만 */}
           {qaOn && <button className={tab === 'qa' ? 'on' : ''} onClick={() => setTab('qa')}><span className="lb-pc">QUESTIONS</span><span className="lb-m">Q</span></button>}
+          {/* 테마곡 — 따로 뺀 전용 탭 (v2.3 사용자 요청). 곡을 하나도 안 넣었으면 탭 자체를 숨긴다 */}
+          {!!rel.themeTracks?.length && (
+            <button className={tab === 'theme' ? 'on' : ''} onClick={() => setTab('theme')}><span className="lb-pc">THEME</span><span className="lb-m">♪</span></button>
+          )}
           {tool && !qaOn && (
             <button data-tip="QUESTIONS 섹션 추가" style={{ color: 'var(--faint)', fontSize: 14, padding: '0 6px' }}
               onClick={() => setQsetOpen(true)}>＋</button>
@@ -1246,7 +1250,7 @@ export default function RelDetailPage() {
           )}
         </div>
 
-        {tab === 'tl' ? (
+        {tab !== 'theme' && (tab === 'tl' ? (
           tlSort ? (
             /* 정렬 모드 — 드래그앤드롭으로 순서 변경 (4.5) */
             <DragList
@@ -1402,13 +1406,13 @@ export default function RelDetailPage() {
               </div>
             </div>
           </div>
+        ))}
+        {/* 테마곡 — 전용 탭 (v2.3 사용자 요청). 자관(자컵) 전체 소속이라 AU와 무관하게 base 값을 그대로 */}
+        {tab === 'theme' && (
+          <div style={{ padding: '14px 4px' }}>
+            <ThemeTracksView tracks={rel.themeTracks} />
+          </div>
         )}
-      </div>
-
-      {/* 테마곡 (v2.3 사용자 요청) — 자관(자컵) 전체 소속, AU와 무관하게 base 값을 그대로 보여 준다.
-          곡이 하나도 없으면 ThemeTracksView가 아무것도 렌더하지 않는다 */}
-      <div style={{ marginTop: 16 }}>
-        <ThemeTracksView tracks={rel.themeTracks} />
       </div>
 
       {/* 역극 · 로그 연동 리스트 (4.5) — 역극: 내 참여 방 + 공개 전환된 완결 방.

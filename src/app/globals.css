@@ -2264,3 +2264,12 @@ body.edit-on .main-grid.gridlines .wgt{outline-offset:0}
 .tt-list{display:flex;flex-direction:column;gap:4px}
 .btn.sm{padding:6px 12px;font-size:11px}
 input[type="file"]{cursor:var(--cur-pointer,pointer)}
+
+/* 테마곡 — 전용 탭 분리 + 바로 재생 (v2.3 사용자 요청) */
+.tt-thumb-link{position:relative;display:block;flex-shrink:0}
+.tt-play-btn{border:none;background:none;padding:0;cursor:var(--cur-pointer,pointer)}
+.tt-play-ico{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:14px;
+  background:rgba(0,0,0,.28);border-radius:8px;opacity:0;transition:.15s}
+.tt-play-btn:hover .tt-play-ico{opacity:1}
+.tt-player{margin-top:8px;border-radius:10px;overflow:hidden;background:#000;aspect-ratio:16/9;max-width:360px}
+.tt-player iframe{width:100%;height:100%;border:none;display:block}

@@ -146,25 +146,43 @@ export function ThemeTracksEditor({ tracks, onChange }: {
   );
 }
 
-/** 상세 페이지용 — 읽기 전용, 비어 있으면 아무것도 렌더하지 않는다 */
+/** 상세 페이지용 — 읽기 전용, 비어 있으면 아무것도 렌더하지 않는다.
+ *  제목·패널 테두리는 안 두고 목록만 그린다 — 쓰는 쪽(전용 탭이든, 섹션 한 칸이든)에서
+ *  자기 화면에 맞는 제목·패널을 씌운다 (v2.3 사용자 요청으로 전용 탭 분리하며 정리). */
 export function ThemeTracksView({ tracks }: { tracks?: ThemeTrack[] }) {
+  const [playing, setPlaying] = useState<string | null>(null);
   if (!tracks || tracks.length === 0) return null;
   return (
-    <div className="panel tt-view">
-      <h3 className="tt-title">테마곡</h3>
-      <div className="tt-list">
-        {tracks.map(t => (
+    <div className="tt-list">
+      {tracks.map(t => {
+        const vid = parseVideoId(t.url);
+        const isPlaying = playing === t.id;
+        return (
           <div className="tt-row view" key={t.id}>
-            <a href={t.url} target="_blank" rel="noreferrer" className="tt-thumb-link">
-              <TrackThumb t={t} />
-            </a>
+            {vid ? (
+              <button type="button" className="tt-thumb-link tt-play-btn" onClick={() => setPlaying(isPlaying ? null : t.id)}>
+                <TrackThumb t={t} />
+                <span className="tt-play-ico">{isPlaying ? '❚❚' : '▶'}</span>
+              </button>
+            ) : (
+              <a href={t.url} target="_blank" rel="noreferrer" className="tt-thumb-link"><TrackThumb t={t} /></a>
+            )}
             <div className="tt-body">
               <a href={t.url} target="_blank" rel="noreferrer" className="tt-name">{t.title}</a>
               <TrackExtra lyrics={t.lyrics} note={t.note} />
+              {/* 사이트 안에서 바로 재생 (v2.3 사용자 요청) — 유튜브 링크만 임베드 가능,
+                  한 번에 한 곡만: 다른 곡을 누르면 자동으로 바뀐다 */}
+              {isPlaying && vid && (
+                <div className="tt-player">
+                  <iframe
+                    src={`https://www.youtube.com/embed/${vid}?autoplay=1`}
+                    title={t.title} allow="autoplay; encrypted-media" allowFullScreen />
+                </div>
+              )}
             </div>
           </div>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 }
