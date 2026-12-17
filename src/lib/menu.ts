@@ -19,6 +19,7 @@ export const FEATURES: { href: string; label: string }[] = [
   { href: '/loadb', label: '로드비' },
   { href: '/tchars', label: '캐릭터' },   // TRPG 캐릭터 — 자놀 캐릭터와는 href로 구분
   { href: '/chars', label: '캐릭터' },     // 자놀 캐릭터 목록 — 추가·수정 (v2.1 사용자 요청)
+  { href: '/playlists', label: '플레이리스트' },   // 캐릭터·자관 테마곡 모음
   { href: '/log', label: 'RP LOG' },    // 로그 백업 — 커플홈에서 이름을 RP LOG로, 주소도 /log 로 (옛 /trpg 는 자동 이동)
   { href: '/dotori', label: '도토리' },
   { href: '/playlog', label: '플레이기록' },
@@ -36,6 +37,7 @@ export const DEFAULT_MENU: MenuItem[] = [
       { label: '자관', href: '/rels' },
       { label: '캐릭터', href: '/chars' },   // 캐릭터 추가·수정 (v2.1 사용자 요청)
       { label: '역극', href: '/rp' },
+      { label: '플레이리스트', href: '/playlists' },   // 캐릭터·자관 테마곡
       { label: 'RP LOG', href: '/log' },    // 역극 로그를 올리는 곳이라 역극 옆에 (원래 TRPG 그룹)
     ],
   },

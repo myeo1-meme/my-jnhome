@@ -31,6 +31,7 @@ const AREA: Record<string, { kind?: SectionKind; href?: string; board?: boolean 
   thread_posts: { kind: 'threads' },   // 글도 타래의 소속(secId)을 따라 메뉴 비공개 판정을 받는다
   memos: { kind: 'memo' },   // 메모장 페이지마다 메뉴 공개범위가 다를 수 있다 (커플홈 — 소속은 secId)
   videos: { kind: 'videos' },   // Videos 게시판 (커플홈) — 소속은 secId
+  playlists: { href: '/playlists' },   // 테마곡 플레이리스트
   rp_rooms: { href: '/rp' },
   characters: { kind: 'chars' },
   relations: { href: '/rels' },

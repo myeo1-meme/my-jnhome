@@ -2,6 +2,7 @@
 // 자관 상세 (4.5) — 2인: 헤더 블러 + 대형 타이틀 + 좌우 카드 + 중앙 일러(전신/일러 토글) + AU
 // 하단: TIMELINE / QUESTIONS 탭 (v1.8) + 역극·로그 연동 리스트 · 다인(3인+): 멤버 리스트형
 // 관리자: 멤버 추가(내/상대 캐릭터) · 타임라인 항목 추가 · 질문 추가
+import { LinkedPlaylists } from '@/components/playlists/LinkedPlaylists';
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams, useRouter } from 'next/navigation';
@@ -36,7 +37,6 @@ import { Lightbox } from '@/components/ui/Lightbox';
 import { useToast } from '@/components/ui/Toast';
 import { PageTitle } from '@/components/ui/PageText';
 import { InkFit } from '@/components/ui/InkFit';
-import { ThemeTracksView } from '@/components/shared/ThemeTracks';
 
 /** 전신 이미지 — 비율 유지, 하단 정렬, 크기 %는 자관 수정 미리보기에서 지정 (v1.9) */
 // 전신 그림자는 「그림자 직접 지정」의 색·강도를 따른다 (v2.0 사용자 요청) — 자관명 그림자와 같은 설정
@@ -1205,10 +1205,6 @@ export default function RelDetailPage() {
           <button className={tab === 'tl' ? 'on' : ''} onClick={() => setTab('tl')}><span className="lb-pc">TIMELINE</span><span className="lb-m">T</span></button>
           {/* QUESTIONS 섹션은 ＋로 추가해야 생김 (v1.9) — 처음에는 타임라인만 */}
           {qaOn && <button className={tab === 'qa' ? 'on' : ''} onClick={() => setTab('qa')}><span className="lb-pc">QUESTIONS</span><span className="lb-m">Q</span></button>}
-          {/* 테마곡 — 따로 뺀 전용 탭 (v2.3 사용자 요청). 곡을 하나도 안 넣었으면 탭 자체를 숨긴다 */}
-          {!!rel.themeTracks?.length && (
-            <button className={tab === 'theme' ? 'on' : ''} onClick={() => setTab('theme')}><span className="lb-pc">THEME</span><span className="lb-m">♪</span></button>
-          )}
           {tool && !qaOn && (
             <button data-tip="QUESTIONS 섹션 추가" style={{ color: 'var(--faint)', fontSize: 14, padding: '0 6px' }}
               onClick={() => setQsetOpen(true)}>＋</button>
@@ -1250,7 +1246,7 @@ export default function RelDetailPage() {
           )}
         </div>
 
-        {tab !== 'theme' && (tab === 'tl' ? (
+        {tab === 'tl' ? (
           tlSort ? (
             /* 정렬 모드 — 드래그앤드롭으로 순서 변경 (4.5) */
             <DragList
@@ -1406,12 +1402,6 @@ export default function RelDetailPage() {
               </div>
             </div>
           </div>
-        ))}
-        {/* 테마곡 — 전용 탭 (v2.3 사용자 요청). 자관(자컵) 전체 소속이라 AU와 무관하게 base 값을 그대로 */}
-        {tab === 'theme' && (
-          <div style={{ padding: '14px 4px' }}>
-            <ThemeTracksView tracks={rel.themeTracks} />
-          </div>
         )}
       </div>
 
@@ -1448,6 +1438,9 @@ export default function RelDetailPage() {
         )}
       </div>
       )}
+
+      {/* 테마곡 플레이리스트 — 이 자관에 연결된 목록 */}
+      <LinkedPlaylists relId={rel.id} />
 
       {/* ---------- 멤버 추가 모달 ---------- */}
       <Modal open={memberOpen} onClose={() => setMemberOpen(false)} small title="멤버 추가"

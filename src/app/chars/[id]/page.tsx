@@ -21,8 +21,8 @@ import { EditableDesc, PageTitle } from '@/components/ui/PageText';
 import { useSectionTitle } from '@/lib/sectionStore';
 import { ConfirmModal } from '@/components/ui/Modal';
 import { HtmlBody } from '@/components/ui/HtmlBody';
+import { LinkedPlaylists } from '@/components/playlists/LinkedPlaylists';
 import { Lightbox } from '@/components/ui/Lightbox';
-import { ThemeTracksView } from '@/components/shared/ThemeTracks';
 
 function CharDetailInner() {
   const { id } = useParams<{ id: string }>();
@@ -222,10 +222,6 @@ function CharDetailInner() {
         {/* 좌측 아이콘 탭 — AU면 그 AU의 탭 구성 */}
         <div className="side-icons">
           <button className={tab === 'basic' ? 'on' : ''} data-tip="기본 정보" onClick={() => pickTab('basic')}>☰</button>
-          {/* 테마곡 — 따로 뺀 전용 탭 (v2.3 사용자 요청). 곡을 하나도 안 넣었으면 탭 자체를 숨긴다 */}
-          {!!eff.themeTracks?.length && (
-            <button className={tab === 'theme' ? 'on' : ''} data-tip="테마곡" onClick={() => pickTab('theme')}>♪</button>
-          )}
           {eff.tabs.map(t => (
             <button key={t.id} className={tab === t.id ? 'on' : ''} data-tip={t.title} onClick={() => pickTab(t.id)}>{t.icon}</button>
           ))}
@@ -323,12 +319,8 @@ function CharDetailInner() {
               </dl>
               {/* 본문 이미지 클릭 → 전체 보기 (커플홈 사용자 요청) — 게시판 본문과 같은 HtmlBody */}
               <HtmlBody className="prose" html={basicHtml} />
-            </>
-          ) : tab === 'theme' ? (
-            // 테마곡 전용 탭 (v2.3 사용자 요청) — 기본 정보와 분리
-            <>
-              <h3 className="tab-tt">테마곡</h3>
-              <ThemeTracksView tracks={eff.themeTracks} />
+              {/* 테마곡 플레이리스트 — 이 캐릭터에 연결된 목록 (원본 프로필에서만) */}
+              {!auKey && <LinkedPlaylists charId={ch.id} />}
             </>
           ) : (
             <>
