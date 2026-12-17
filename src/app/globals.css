@@ -2242,11 +2242,13 @@ body.edit-on .main-grid.gridlines .wgt{outline-offset:0}
 .chip:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));color:var(--accent)}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .pl-pick{display:flex;flex-wrap:wrap;gap:6px}
-.pl-thumb{border-radius:6px;overflow:hidden;position:relative;background:#0f1114;flex:none}
-.pl-card .thumb{aspect-ratio:1/1;background:#0f1114}
+.pl-thumb{border-radius:5px;overflow:hidden;position:relative;background:#0f1114;flex:none}
+.pl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.pl-card .thumb{aspect-ratio:16/9;background:#0f1114}
+.pl-card .info b{font-size:calc(13px*var(--fs,1))}
 .pl-detail{padding:22px}
 .pl-head{display:flex;gap:20px;margin-bottom:20px;flex-wrap:wrap}
-.pl-cover{width:180px;height:180px;border-radius:10px;overflow:hidden;position:relative;flex:none;background:#0f1114}
+.pl-cover{width:256px;height:144px;border-radius:10px;overflow:hidden;position:relative;flex:none;background:#0f1114}
 .pl-head-info{flex:1;min-width:220px}
 .pl-head-info h2{margin:0 0 4px;font-family:var(--serif-base);letter-spacing:.08em;font-size:calc(24px*var(--fs,1))}
 .pl-head-info small{color:var(--faint)}
@@ -2280,4 +2282,7 @@ body.edit-on .main-grid.gridlines .wgt{outline-offset:0}
 .pl-edit-track{border:1.5px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:6px;min-width:0}
 .pl-edit-head{display:flex;gap:6px;align-items:center;margin-bottom:4px}
 .pl-edit-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-@media (max-width:620px){.pl-edit-two{grid-template-columns:minmax(0,1fr)}.pl-cover{width:100%;height:auto;aspect-ratio:1/1}.pl-extra{padding-left:8px}}
+.pl-player.compact .pl-stage{max-width:480px;margin:0}
+.pl-player.idle .pl-stage,.pl-player.idle .pl-now{display:none}
+.pl-linked-panel h4{margin-bottom:10px}
+@media (max-width:620px){.pl-edit-two{grid-template-columns:minmax(0,1fr)}.pl-cover{width:100%;height:auto;aspect-ratio:16/9}.pl-extra{padding-left:8px}}

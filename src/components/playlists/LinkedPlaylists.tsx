@@ -7,7 +7,7 @@ import { useLocalList } from '@/lib/postStore';
 import { Playlist, PL_KEY, PL_SEED, canSeePlaylist } from '@/lib/playlistStore';
 import { PlaylistPlayer } from './PlaylistPlayer';
 
-export function LinkedPlaylists({ charId, relId }: { charId?: string; relId?: string }) {
+export function LinkedPlaylists({ charId, relId, asPanel }: { charId?: string; relId?: string; asPanel?: boolean }) {
   const router = useRouter();
   const { user, isAdmin } = useAuth();
   const [all] = useLocalList<Playlist>(PL_KEY, PL_SEED);
@@ -16,8 +16,8 @@ export function LinkedPlaylists({ charId, relId }: { charId?: string; relId?: st
     .filter(p => canSeePlaylist(p, { id: user?.id, isAdmin, loggedIn: !!user }));
   if (mine.length === 0) return null;
   return (
-    <div className="pl-linked">
-      <h3 className="tab-tt" style={{ marginTop: 22 }}>THEME PLAYLIST</h3>
+    <div className={asPanel ? 'panel widget pl-linked pl-linked-panel' : 'pl-linked'} style={asPanel ? { marginTop: 16 } : undefined}>
+      {asPanel ? <h4>테마곡</h4> : <h3 className="tab-tt" style={{ marginTop: 22 }}>테마곡</h3>}
       {mine.map(p => (
         <div key={p.id} className="pl-linked-item">
           <div className="pl-linked-head">

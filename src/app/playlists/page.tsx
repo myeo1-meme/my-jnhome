@@ -58,7 +58,7 @@ export default function PlaylistsPage() {
       </div>
 
       {visible.length > 0 && (
-        <div className="g3">
+        <div className="pl-grid">
           {paged.map(p => {
             const names = nameOf(p);
             return (

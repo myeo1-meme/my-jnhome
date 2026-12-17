@@ -1405,6 +1405,9 @@ export default function RelDetailPage() {
         )}
       </div>
 
+      {/* 테마곡 플레이리스트 — 이 자관에 연결된 목록 (탭 바로 아래) */}
+      <LinkedPlaylists relId={rel.id} asPanel />
+
       {/* 역극 · 로그 연동 리스트 (4.5) — 역극: 내 참여 방 + 공개 전환된 완결 방.
           AU마다 숨길 수 있다 (v2.0 사용자 요청 — AU 관리의 체크박스). 둘 다 숨기면 칸 자체가 없다 */}
       {!(au?.hideRp && au?.hideLog) && (
@@ -1438,9 +1441,6 @@ export default function RelDetailPage() {
         )}
       </div>
       )}
-
-      {/* 테마곡 플레이리스트 — 이 자관에 연결된 목록 */}
-      <LinkedPlaylists relId={rel.id} />
 
       {/* ---------- 멤버 추가 모달 ---------- */}
       <Modal open={memberOpen} onClose={() => setMemberOpen(false)} small title="멤버 추가"

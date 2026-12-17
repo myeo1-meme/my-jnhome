@@ -5,9 +5,10 @@ import React, { useState } from 'react';
 import { CroppedBlobImg } from '@/components/ui/CropEditor';
 import { Playlist, PlTrack, trackThumb, ytId, isHttpUrl } from '@/lib/playlistStore';
 
-export function TrackThumb({ t, size = 46 }: { t: Pick<PlTrack, 'url' | 'thumb'>; size?: number }) {
+/** 곡 썸네일 — 직사각형(16:9) */
+export function TrackThumb({ t, w = 72 }: { t: Pick<PlTrack, 'url' | 'thumb'>; w?: number }) {
   return (
-    <div className="pl-thumb" style={{ width: size, height: size }}>
+    <div className="pl-thumb" style={{ width: w, height: Math.round(w * 9 / 16) }}>
       <CroppedBlobImg fileRef={trackThumb(t)} ph="cool" />
     </div>
   );
@@ -26,7 +27,7 @@ export function PlaylistPlayer({ pl, compact }: { pl: Playlist; compact?: boolea
   const move = (d: number) => pick((cur + d + tracks.length) % tracks.length);
 
   return (
-    <div className={`pl-player${compact ? ' compact' : ''}`}>
+    <div className={`pl-player${compact ? ' compact' : ''}${compact && !playing ? ' idle' : ''}`}>
       {/* 재생 칸 — 유튜브만 안에서. 누르기 전에는 썸네일만 두어 페이지를 열자마자 영상이 로드되지 않게 한다 */}
       <div className="pl-stage">
         {playing && vid ? (
@@ -63,7 +64,7 @@ export function PlaylistPlayer({ pl, compact }: { pl: Playlist; compact?: boolea
             <li key={x.id} className={i === cur ? 'on' : ''}>
               <div className="pl-row" onClick={() => pick(i)}>
                 <span className="pl-no">{i === cur && playing ? '♪' : String(i + 1).padStart(2, '0')}</span>
-                <TrackThumb t={x} size={compact ? 36 : 46} />
+                <TrackThumb t={x} w={compact ? 64 : 80} />
                 <div className="pl-meta">
                   <b>{x.title || '제목 없음'}</b>
                   {x.artist && <small>{x.artist}</small>}

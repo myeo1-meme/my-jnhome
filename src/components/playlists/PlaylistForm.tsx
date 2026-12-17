@@ -16,7 +16,7 @@ import { EditableDesc, PageTitle } from '@/components/ui/PageText';
 const IMG_MAX = 8 * 1024 * 1024;
 
 /** 썸네일 미리보기 — 새로 고른 파일(objectURL)이면 그대로, 저장본·주소는 useBlobUrl */
-function Preview({ file, refv, size }: { file?: File; refv?: string; size: number }) {
+function Preview({ file, refv, w }: { file?: File; refv?: string; w: number }) {
   const [obj, setObj] = useState<string>();
   useEffect(() => {
     if (!file) { setObj(undefined); return; }
@@ -27,7 +27,7 @@ function Preview({ file, refv, size }: { file?: File; refv?: string; size: numbe
   const saved = useBlobUrl(file ? undefined : refv);
   const src = obj ?? saved;
   return (
-    <div className="pl-thumb" style={{ width: size, height: size, flex: 'none' }}>
+    <div className="pl-thumb" style={{ width: w, height: Math.round(w * 9 / 16), flex: 'none' }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {src ? <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div className="ph cool" style={{ width: '100%', height: '100%' }} />}
     </div>
@@ -177,7 +177,7 @@ export function PlaylistForm() {
         <div>
           <label className="k-label">대표 이미지 (선택 — 비우면 첫 곡 썸네일)</label>
           <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-            <Preview file={coverFile} refv={cover ?? undefined} size={72} />
+            <Preview file={coverFile} refv={cover ?? undefined} w={128} />
             <label className="btn btn-ghost" style={{ cursor: 'pointer' }}>
               이미지 고르기
               <input type="file" accept="image/*" style={{ display: 'none' }}
@@ -235,7 +235,7 @@ export function PlaylistForm() {
                 </div>
                 <label className="k-label">썸네일 (선택 — 비우면 유튜브 썸네일)</label>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <Preview file={t.thumbFile} refv={t.thumb ?? trackThumb({ url: t.url })} size={54} />
+                  <Preview file={t.thumbFile} refv={t.thumb ?? trackThumb({ url: t.url })} w={96} />
                   <label className="btn btn-ghost" style={{ cursor: 'pointer' }}>
                     직접 올리기
                     <input type="file" accept="image/*" style={{ display: 'none' }}

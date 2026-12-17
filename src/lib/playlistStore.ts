@@ -46,7 +46,7 @@ export function ytId(url: string): string | null {
 export function trackThumb(t: Pick<PlTrack, 'url' | 'thumb'>): string | undefined {
   if (t.thumb) return t.thumb;
   const id = ytId(t.url);
-  return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : undefined;
+  return id ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` : undefined;
 }
 
 /** 목록 대표 이미지 — 직접 올린 대표 > 첫 곡 썸네일 */
