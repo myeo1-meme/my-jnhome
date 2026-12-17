@@ -58,6 +58,8 @@ export interface Character {
    *  한 사람이 양쪽 캐릭터를 다 쓰는(자캐 커플 등) 홈에서는 자동 판단이 둘 다 오른쪽으로 나와
    *  버려서, 캐릭터마다 직접 쪽을 정해 둘 수 있게 했다. 메시지 하나하나도 따로 뒤집을 수 있다(RpMessage.side). */
   rpSide?: 'l' | 'r';
+  /** 테마곡 — 이 캐릭터의 프로필에 붙는 곡 목록 (v2.3 사용자 요청) */
+  themeTracks?: ThemeTrack[];
   /** 상세 큰 이름 굵게 (v2.0 사용자 요청) — 기본 켜짐. 폰트에 따라 볼드가 안 어울릴 때 끈다 */
   nameBold?: boolean;
   bodyFontId?: string;   // 본문 폰트 — 프로필 정보·소개 텍스트
@@ -513,6 +515,21 @@ export interface Relation {
    *  **화면에서 가리는 것일 뿐 완전한 차단이 아니다** — 답변은 공개로 저장돼 있어 주소를 직접
    *  다루는 사람에게는 보일 수 있다. 설정 화면에도 그대로 적어 둔다. */
   qaHide?: boolean;
+  /** 테마곡 — 이 자관(자컵)의 프로필에 붙는 곡 목록 (v2.3 사용자 요청) */
+  themeTracks?: ThemeTrack[];
+}
+
+/** 테마곡 — 자캐(Character) 또는 자컵(Relation)에 직접 딸린 곡 하나 (v2.3 사용자 요청).
+ *  BGM 플레이어(브금추가)의 링크 방식을 그대로 빌리되, 재생목록에 섞이지 않고 그 캐릭터·자관
+ *  프로필에만 붙는다. 유튜브 링크면 제목·썸네일을 자동으로 가져오고, thumbId를 직접 올리면
+ *  그쪽을 우선한다. */
+export interface ThemeTrack {
+  id: string;
+  url: string;           // 유튜브 등 링크 (브금추가와 같은 형식)
+  title: string;          // 직접 안 적으면 유튜브 oEmbed에서 가져온 제목
+  thumbId?: string;       // 직접 올린 썸네일 (blobStore) — 있으면 자동 썸네일보다 우선
+  lyrics?: string;        // 가사
+  note?: string;          // 사족
 }
 
 export const CHAR_SEED: Character[] = [];

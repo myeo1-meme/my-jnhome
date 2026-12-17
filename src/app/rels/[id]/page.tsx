@@ -36,6 +36,7 @@ import { Lightbox } from '@/components/ui/Lightbox';
 import { useToast } from '@/components/ui/Toast';
 import { PageTitle } from '@/components/ui/PageText';
 import { InkFit } from '@/components/ui/InkFit';
+import { ThemeTracksView } from '@/components/shared/ThemeTracks';
 
 /** 전신 이미지 — 비율 유지, 하단 정렬, 크기 %는 자관 수정 미리보기에서 지정 (v1.9) */
 // 전신 그림자는 「그림자 직접 지정」의 색·강도를 따른다 (v2.0 사용자 요청) — 자관명 그림자와 같은 설정
@@ -1402,6 +1403,12 @@ export default function RelDetailPage() {
             </div>
           </div>
         )}
+      </div>
+
+      {/* 테마곡 (v2.3 사용자 요청) — 자관(자컵) 전체 소속, AU와 무관하게 base 값을 그대로 보여 준다.
+          곡이 하나도 없으면 ThemeTracksView가 아무것도 렌더하지 않는다 */}
+      <div style={{ marginTop: 16 }}>
+        <ThemeTracksView tracks={rel.themeTracks} />
       </div>
 
       {/* 역극 · 로그 연동 리스트 (4.5) — 역극: 내 참여 방 + 공개 전환된 완결 방.

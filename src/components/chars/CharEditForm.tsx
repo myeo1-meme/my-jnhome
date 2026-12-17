@@ -4,7 +4,7 @@
 // 아트는 여러 장 — 첫 장이 대표 풀 아트이자 리스트 썸네일(3:4 크롭) 원본 (6.1)
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth';
-import { Character, CharTab, ColorChip, Visibility, CharGrant } from '@/lib/charStore';
+import { Character, CharTab, ColorChip, Visibility, CharGrant, ThemeTrack } from '@/lib/charStore';
 import { GrantsEditor } from '@/components/chars/GrantsEditor';
 import { newId } from '@/lib/postStore';
 import { putBlob, getBlob, useBlobUrl } from '@/lib/blobStore';
@@ -20,6 +20,7 @@ import { fileDrop } from '@/lib/dnd';
 import { isValidSlug, slugify } from '@/lib/link';
 import { useToast } from '@/components/ui/Toast';
 import { Lightbox } from '@/components/ui/Lightbox';
+import { ThemeTracksEditor } from '@/components/shared/ThemeTracks';
 
 interface SpecRow { id: string; label: string; value: string }
 interface ColorRow extends ColorChip { id: string }
@@ -77,6 +78,7 @@ export function CharEditForm({ initial, onSave, onCancel, auMode, existingIds }:
    * 되어, 역극에서 "무조건 오른쪽 정렬"처럼 보이는 문제가 생겼다 (v2.1 사용자 제보).
    * 이제 관리자가 직접 토글할 수 있게 연다 — AU 편집은 base 소관이라 숨긴다. */
   const [own, setOwn] = useState(initial?.own ?? true);
+  const [themeTracks, setThemeTracks] = useState<ThemeTrack[]>(initial?.themeTracks ?? []);   // 테마곡 (v2.3 사용자 요청)
   const [cropOpen, setCropOpen] = useState(false);
   const [lb, setLb] = useState<number | null>(null);   // 아트 썸네일 클릭 → 원본 보기
   // 화면 전환: 메인 폼 / 탭 전용 편집 화면
@@ -129,6 +131,7 @@ export function CharEditForm({ initial, onSave, onCancel, auMode, existingIds }:
       artId: artIds[0],
       own,
       grants: grants.length ? grants : undefined,
+      themeTracks: themeTracks.length ? themeTracks : undefined,
     });
   };
 
@@ -256,6 +259,10 @@ export function CharEditForm({ initial, onSave, onCancel, auMode, existingIds }:
         <label className="k-label" style={{ margin: 0 }}>기본 정보 소개 본문</label>
         <RichEditor value={basicHtml} onChange={setBasicHtml}
           placeholder="캐릭터 소개를 작성하세요 — 이미지 삽입 가능 (스크립트 불허 6.3)" />
+
+        {/* 테마곡 (v2.3 사용자 요청) — 브금추가와 같은 링크 방식, 이 캐릭터 프로필에만 붙는다 */}
+        <label className="k-label" style={{ margin: 0 }}>테마곡</label>
+        <ThemeTracksEditor tracks={themeTracks} onChange={setThemeTracks} />
 
         {/* 추가 탭 — 목록만, 내용은 전용 화면에서 */}
         <label className="k-label" style={{ margin: 0 }}>추가 탭 — 내용은 [편집]을 눌러 전용 화면에서 작성</label>

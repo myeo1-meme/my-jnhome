@@ -22,6 +22,7 @@ import { useSectionTitle } from '@/lib/sectionStore';
 import { ConfirmModal } from '@/components/ui/Modal';
 import { HtmlBody } from '@/components/ui/HtmlBody';
 import { Lightbox } from '@/components/ui/Lightbox';
+import { ThemeTracksView } from '@/components/shared/ThemeTracks';
 
 function CharDetailInner() {
   const { id } = useParams<{ id: string }>();
@@ -318,6 +319,8 @@ function CharDetailInner() {
               </dl>
               {/* 본문 이미지 클릭 → 전체 보기 (커플홈 사용자 요청) — 게시판 본문과 같은 HtmlBody */}
               <HtmlBody className="prose" html={basicHtml} />
+              {/* 테마곡 (v2.3 사용자 요청) — 기본 정보 탭에만, 곡이 하나도 없으면 아무것도 안 뜬다 */}
+              <ThemeTracksView tracks={eff.themeTracks} />
             </>
           ) : (
             <>

@@ -3,7 +3,7 @@
 // 아트 다중 등록(첫 장 = 대표 · 리스트 썸네일 4:3 크롭) · 등록 시 내 캐릭터 연동
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Character, Relation, Visibility, RelCpTag, RelMember, auMember, auStyle, fullShadow } from '@/lib/charStore';
+import { Character, Relation, Visibility, RelCpTag, RelMember, auMember, auStyle, fullShadow, ThemeTrack } from '@/lib/charStore';
 import { ColorField } from '@/components/ui/ColorField';
 import { isValidSlug, slugify } from '@/lib/link';
 import { CP_LABEL } from '@/lib/relqStore';
@@ -15,6 +15,7 @@ import { HEADER_BLUR_DEFAULT } from '@/lib/charStore';
 import { CropEditor, CropValue, CropImg } from '@/components/ui/CropEditor';
 import { DragList } from '@/components/ui/DragList';
 import { Lightbox } from '@/components/ui/Lightbox';
+import { ThemeTracksEditor } from '@/components/shared/ThemeTracks';
 import { useConfirmDelete } from '@/components/ui/Modal';
 import { fileDrop } from '@/lib/dnd';
 import { useToast } from '@/components/ui/Toast';
@@ -67,6 +68,7 @@ export interface RelFormValue {
   auName?: string;           // AU별 자관명 (v2.0 사용자 요청 — AU 편집일 때만)
   auSlug?: string;           // AU 페이지 주소 별명 (커플홈 — AU 편집일 때만) /rels/{자관}?au={slug}
   qaHide?: boolean;          // 문답 답변 숨기기 (v2.0 사용자 요청)
+  themeTracks?: ThemeTrack[]; // 테마곡 (v2.3 사용자 요청)
   pickedCharIds: string[];   // 등록 시 연동할 내 캐릭터 (수정 모드에선 빈 배열)
 }
 
@@ -296,6 +298,8 @@ export function RelForm({ initial, auId, myChars, memberNames, existingIds, onSa
   const [auSlug, setAuSlug] = useState(auObj?.slug ?? '');
   // 문답 답변 가리기 (v2.0 사용자 요청) — 질문은 그대로 두고 답변 내용만
   const [qaHide, setQaHide] = useState(!!initial?.qaHide);
+  // 테마곡 (v2.3 사용자 요청) — AU가 아니라 자관(base) 소속이라 auObj와 무관하게 initial에서만 읽는다
+  const [themeTracks, setThemeTracks] = useState<ThemeTrack[]>(initial?.themeTracks ?? []);
   // 전신 앞뒤도 AU별 (v2.0) — AU에서 바꾼 앞뒤가 원본·다른 AU를 건드리지 않게
   const [fullFront, setFullFront] = useState<string | undefined>(auObj?.fullFront ?? initial?.fullFront);
 
@@ -392,6 +396,7 @@ export function RelForm({ initial, auId, myChars, memberNames, existingIds, onSa
       auName: auObj ? auName.trim() : undefined,
       auSlug: auObj ? auSlug.trim() : undefined,
       qaHide: qaHide || undefined,
+      themeTracks: themeTracks.length ? themeTracks : undefined,
       fulls: fullRefs,
       fullScales: pairMembers.length ? fullScales : undefined,
       fullOffsets: pairMembers.length ? fullOffsets : undefined,
@@ -884,6 +889,14 @@ export function RelForm({ initial, auId, myChars, memberNames, existingIds, onSa
                     </>
                   )}
                 </p>
+              </div>
+            )}
+
+            {/* 테마곡 (v2.3 사용자 요청) — 자관(자컵) 전체 소속이라 AU 편집에서는 두지 않는다 */}
+            {!auObj && (
+              <div>
+                <label className="k-label" style={{ margin: '0 0 8px' }}>테마곡</label>
+                <ThemeTracksEditor tracks={themeTracks} onChange={setThemeTracks} />
               </div>
             )}
 
